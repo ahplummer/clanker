@@ -124,6 +124,14 @@ func serve() error {
 	if inbox == nil {
 		log.Print("DATA_DIR is not set: messages are off")
 	}
+	alerts, err := telegramFromEnv()
+	if err != nil {
+		return err
+	}
+	if alerts != nil && inbox != nil {
+		inbox.onMessage = alerts.alert
+		log.Print("telegram alerts are on")
+	}
 	handler, err := newHandler(baseURL, signer, inbox)
 	if err != nil {
 		return err

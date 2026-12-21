@@ -46,11 +46,15 @@ type Answer struct {
 }
 
 // Inbox validates messages and keeps them on disk.
-type Inbox struct{ store *fileStore }
+type Inbox struct {
+	store *fileStore
+	// onMessage, if set, runs in the background after a message is stored.
+	onMessage func(Message)
+}
 
 func openInbox(dir string) (*Inbox, error) {
 	s, err := newFileStore(dir)
-	return &Inbox{s}, err
+	return &Inbox{store: s}, err
 }
 
 // inputError is a problem with a message that its sender can fix.
@@ -94,7 +98,13 @@ func (b *Inbox) add(m Message, token string) (string, string, error) {
 		token = newID("st_")
 	}
 	m.ID, m.TokenHash, m.ReceivedAt = newID("m_"), hashToken(token), now
-	return m.ID, token, b.store.put(m)
+	if err := b.store.put(m); err != nil {
+		return m.ID, token, err
+	}
+	if b.onMessage != nil {
+		go b.onMessage(m)
+	}
+	return m.ID, token, nil
 }
 
 func (b *Inbox) get(id string) (Message, error) {

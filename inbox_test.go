@@ -24,6 +24,9 @@ func TestMessageRoundTrip(t *testing.T) {
 	}
 	_, text := call(t, s, "send", map[string]any{"kind": "question", "body": "Available in March?", "from_name": "Pat"})
 	results(t, text, &receipt)
+	if !strings.Contains(text, "do not expire") {
+		t.Error("the receipt does not say that the id and token keep working")
+	}
 
 	_, text = call(t, s, "status", map[string]any{"message_id": receipt.MessageID})
 	if !strings.Contains(text, `"status":"received"`) {

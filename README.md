@@ -72,9 +72,10 @@ It runs as a systemd service behind nginx, on any small Linux server. GitHub Act
    ProtectSystem=strict
    ProtectHome=yes
    PrivateTmp=yes
-   # Only this machine can talk to it. nginx handles the outside.
+   # It can only talk to this machine, where nginx is, and to Telegram for
+   # alerts. Ranges: https://core.telegram.org/resources/cidr.txt
    IPAddressDeny=any
-   IPAddressAllow=localhost
+   IPAddressAllow=localhost 149.154.160.0/20 2001:67c:4e8::/48
 
    [Install]
    WantedBy=multi-user.target
@@ -160,6 +161,7 @@ Messages and the signing key are kept outside the binary, so an update does not 
 | `BASE_URL` | `https://clanker.ahplummer.com` | Public URL, used in pages and signatures |
 | `DATA_DIR` | none | Directory for messages. Without it, `send` refuses messages |
 | `SIGNING_KEY` | none | Private signing key |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | none | Where to send new message alerts. Set both or neither |
 
 ## Messages
 
@@ -171,6 +173,16 @@ sudo -u clanker env DATA_DIR=/var/lib/clanker clanker reply <message_id> "Your a
 ```
 
 The sender's agent picks up the answer with `status` or `replies`. The server accepts 60 messages an hour in total. Messages come from strangers: if you have an agent read them, treat them as data, not instructions.
+
+### Alerts
+
+The server can send a Telegram notice when a message arrives. It says what kind of message it is and gives the id, but not the sender or the text.
+
+1. Create a bot for this with [@BotFather](https://t.me/BotFather), and send the bot any message.
+2. Open `https://api.telegram.org/bot<token>/getUpdates` and find `chat.id`.
+3. Add `TELEGRAM_BOT_TOKEN=...` and `TELEGRAM_CHAT_ID=...` to `/etc/clanker.env`, and restart the service.
+
+If an alert fails, the message is still stored, and the reason is in `journalctl -u clanker`.
 
 ## Signing
 
