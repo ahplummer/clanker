@@ -92,7 +92,7 @@ func printInbox() error {
 		return err
 	}
 	for _, m := range msgs {
-		fmt.Printf("%s  %s  %s from %s\n", m.ID, m.ReceivedAt.Format(time.RFC3339), m.Kind, printable(m.FromName))
+		fmt.Printf("%s  %s  %s from %s\n", m.ID, m.ReceivedAt.Format(time.RFC3339), m.Kind, cmp.Or(printable(m.FromName), "unnamed"))
 		if m.About != "" {
 			fmt.Printf("  about: %s\n", printable(m.About))
 		}

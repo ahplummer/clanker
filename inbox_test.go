@@ -65,11 +65,30 @@ func TestMessageRoundTrip(t *testing.T) {
 	for tool, args := range map[string]map[string]any{
 		"status":  {"message_id": "../" + receipt.MessageID},
 		"replies": {"sender_token": "st_somebodyelsestokenxxxxxxxx"},
-		"send":    {"kind": "spam", "body": "x", "from_name": "x"},
+		"send":    {"kind": "not a kind", "body": "x", "from_name": "x"},
 	} {
 		if res, text := call(t, s, tool, args); !res.IsError || strings.Contains(text, "fault") {
 			t.Errorf("%s %v: want an error the caller can act on, got %s", tool, args, text)
 		}
+	}
+}
+
+func TestSendAcceptsMessagesFromOtherServers(t *testing.T) {
+	inbox, err := openInbox(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := connect(t, newTestServer(t, nil, inbox))
+	for _, args := range []map[string]any{
+		{"kind": "receipt", "body": "Delivered.", "from_name": "Adam", "reply_via": map[string]string{"clanker": "https://example.com/adam"}, "in_reply_to": "m_W2lg6ckgq8lO"},
+		{"kind": "boost", "body": "No name."},
+	} {
+		if res, text := call(t, s, "send", args); res.IsError {
+			t.Errorf("send %v: %s", args, text)
+		}
+	}
+	if msgs, err := inbox.all(); err != nil || len(msgs) != 2 {
+		t.Errorf("all = %+v, %v", msgs, err)
 	}
 }
 

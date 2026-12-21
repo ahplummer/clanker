@@ -20,8 +20,9 @@ const (
 )
 
 var (
-	messageKinds = []string{"question", "lead", "comment", "correction", "note"}
-	messageIDRe  = regexp.MustCompile(`^m_[a-z0-9]{26}$`)
+	// Other servers have kinds of their own, such as receipt, so any word will do.
+	messageKindRe = regexp.MustCompile(`^[a-z]{1,20}$`)
+	messageIDRe   = regexp.MustCompile(`^m_[a-z0-9]{26}$`)
 
 	errNoMessage = errors.New("no such message")
 )
@@ -69,12 +70,12 @@ func hashToken(token string) string {
 
 func validate(m Message, token string) error {
 	switch {
-	case !slices.Contains(messageKinds, m.Kind):
-		return fmt.Errorf("kind must be one of: %s", strings.Join(messageKinds, ", "))
+	case !messageKindRe.MatchString(m.Kind):
+		return errors.New("kind must be one lowercase word, such as question, lead, comment, correction or note")
 	case m.Body == "" || utf8.RuneCountInString(m.Body) > maxBody:
 		return fmt.Errorf("body must be 1 to %d characters", maxBody)
-	case m.FromName == "" || utf8.RuneCountInString(m.FromName) > maxName:
-		return fmt.Errorf("from_name must be 1 to %d characters", maxName)
+	case utf8.RuneCountInString(m.FromName) > maxName:
+		return fmt.Errorf("from_name must be at most %d characters", maxName)
 	case len(m.About) > maxName || len(m.ReplyTo) > maxName:
 		return errors.New("about and reply_to must be item or message ids")
 	case token != "" && (len(token) < 24 || len(token) > 200):

@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -42,9 +43,9 @@ type getItemInput struct {
 }
 
 type sendInput struct {
-	Kind        string `json:"kind" jsonschema:"question, lead, comment, correction or note"`
+	Kind        string `json:"kind" jsonschema:"question, lead, comment, correction, note or receipt"`
 	Body        string `json:"body" jsonschema:"the message, in your user's words, up to 4000 characters"`
-	FromName    string `json:"from_name" jsonschema:"how your user wants to be named"`
+	FromName    string `json:"from_name,omitempty" jsonschema:"how your user wants to be named"`
 	About       string `json:"about,omitempty" jsonschema:"id of the item this is about"`
 	ReplyTo     string `json:"reply_to,omitempty" jsonschema:"message_id this follows up on"`
 	SenderToken string `json:"sender_token,omitempty" jsonschema:"token from an earlier send, to keep your messages together"`
@@ -120,9 +121,19 @@ type userError struct{ error }
 
 func addTool[In any](srv *mcp.Server, s *service, name, desc string, write bool, run func(In) (any, error)) {
 	no := false
+	schema, err := jsonschema.For[In](nil)
+	if err != nil {
+		panic(err) // the input types are fixed, so this is a bug
+	}
+	if write {
+		// Other servers send fields this one does not have. Ignore those
+		// instead of refusing the message.
+		schema.AdditionalProperties = nil
+	}
 	mcp.AddTool(srv, &mcp.Tool{
 		Name:        name,
 		Description: desc,
+		InputSchema: schema,
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: !write, DestructiveHint: &no, OpenWorldHint: &no},
 	}, func(_ context.Context, _ *mcp.CallToolRequest, in In) (*mcp.CallToolResult, any, error) {
 		results, err := run(in)

@@ -24,7 +24,7 @@ func TestNewMessageSendsAlert(t *testing.T) {
 	}
 	inbox.onMessage = (&telegram{api: api.URL, token: "TOKEN", chatID: "42", client: api.Client()}).alert
 
-	if _, _, err := inbox.add(Message{Kind: "spam", Body: "x", FromName: "x"}, ""); err == nil {
+	if _, _, err := inbox.add(Message{Kind: "not a kind", Body: "x", FromName: "x"}, ""); err == nil {
 		t.Fatal("stored a bad message")
 	}
 	id, _, err := inbox.add(Message{Kind: "question", Body: "secret words", FromName: "Pat"}, "")

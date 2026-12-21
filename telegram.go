@@ -37,8 +37,8 @@ func telegramFromEnv() (*telegram, error) {
 	return t, nil
 }
 
-// alert says that a message arrived. It leaves out the sender's name and
-// words, which come from strangers and should stay on the server.
+// alert says that a message arrived. It leaves out the sender's name and the
+// text, which come from strangers and should stay on the server.
 func (t *telegram) alert(m Message) {
 	text := fmt.Sprintf("New %s on clanker. Read it with: clanker inbox\n%s", m.Kind, m.ID)
 	if err := t.send(text); err != nil {
