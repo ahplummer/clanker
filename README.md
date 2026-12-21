@@ -32,35 +32,133 @@ Run the tests with `go test ./...`.
 
 ## Update the content
 
-Content is built into the binary, so each change ships as a new image.
+Content is built into the binary. After a change, rebuild and copy it to the server (see [Update the server](#update-the-server)).
 
-- Resume: `content/resume.md` is a separate copy of the resume. Publishing a new PDF does not change it. After you update the PDF, make the same edits in `content/resume.md`, set `resumeDate` in `items.go`, and push.
-- Repos: run `scripts/sync-repos.sh` (needs `gh` and `jq`), then commit and push. It snapshots public, non-fork repos and their READMEs into `content/repos.json`.
+- Resume: `content/resume.md` is a separate copy of the resume. Publishing a new PDF does not change it. After you update the PDF, make the same edits in `content/resume.md`, and set `resumeDate` in `items.go`. If your title or employer changed, also update `ownerAbout` in `tools.go`.
+- Repos: run `scripts/sync-repos.sh` (needs `gh` and `jq`). It snapshots public, non-fork repos and their READMEs into `content/repos.json`.
 
 ## Deploy
 
-A push to `main` runs the tests and publishes `ghcr.io/ahplummer/clanker`. The server pulls that image, so GitHub holds no keys to the server. You need a host with Docker and a reverse proxy for HTTPS. Static hosting such as GitHub Pages will not work.
+It runs as a systemd service behind nginx, on any small Linux server. GitHub Actions only runs the tests; a push does not change the server. Static hosting such as GitHub Pages will not work.
 
-1. Add a DNS A record for `clanker.ahplummer.com` with the server's static IP, and open port 443.
-2. Copy `compose.yaml` to the server. Next to it, create `.env` with mode 600 and one line, `SIGNING_KEY=...`, using the output of `docker run --rm ghcr.io/ahplummer/clanker keygen`. Keep a copy in a secret manager.
-3. Run `docker compose up -d`.
-4. Point the reverse proxy at `127.0.0.1:8080`. For Caddy, which gets the certificate itself:
+### First install
 
+1. Point a DNS A record for `clanker.ahplummer.com` at the server, and open ports 80 and 443. Port 8080 can stay closed.
+2. Build the binary and copy it over, as in [Update the server](#update-the-server), without the restart.
+3. Create a user and a signing key. Run the last line only once, because it replaces the key. Keep a copy in a password manager.
+
+   ```sh
+   sudo useradd --system --no-create-home --shell /usr/sbin/nologin clanker
+   sudo sh -c 'umask 077; echo "SIGNING_KEY=$(/usr/local/bin/clanker keygen)" > /etc/clanker.env'
    ```
-   clanker.ahplummer.com {
-       reverse_proxy 127.0.0.1:8080
+
+4. Create `/etc/systemd/system/clanker.service`:
+
+   ```ini
+   [Unit]
+   Description=clanker
+   After=network.target
+
+   [Service]
+   User=clanker
+   ExecStart=/usr/local/bin/clanker
+   Environment=PORT=8080 DATA_DIR=/var/lib/clanker BASE_URL=https://clanker.ahplummer.com
+   EnvironmentFile=/etc/clanker.env
+   StateDirectory=clanker
+   StateDirectoryMode=0700
+   Restart=on-failure
+   MemoryMax=128M
+   NoNewPrivileges=yes
+   ProtectSystem=strict
+   ProtectHome=yes
+   PrivateTmp=yes
+   # Only this machine can talk to it. nginx handles the outside.
+   IPAddressDeny=any
+   IPAddressAllow=localhost
+
+   [Install]
+   WantedBy=multi-user.target
+   ```
+
+   Then start it:
+
+   ```sh
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now clanker
+   ```
+
+5. Create `/etc/nginx/sites-enabled/clanker.conf` with the port 80 server, and reload nginx:
+
+   ```nginx
+   server {
+       listen 80;
+       server_name clanker.ahplummer.com;
+
+       location /.well-known/acme-challenge/ {
+           root /var/www/letsencrypt;
+       }
+       location / {
+           return 301 https://$host$request_uri;
+       }
    }
    ```
 
-5. Run the [Ask My Clanker checker](https://robertsclanker.com/files/clankercheck) against `https://clanker.ahplummer.com/allen`.
+6. Get a certificate. Certbot renews it from its own timer.
 
-To update, run `docker compose pull && docker compose up -d`, by hand or from cron.
+   ```sh
+   sudo mkdir -p /var/www/letsencrypt
+   sudo certbot certonly --webroot -w /var/www/letsencrypt -d clanker.ahplummer.com \
+     --deploy-hook "systemctl reload nginx"
+   ```
+
+7. Add the HTTPS server to the same nginx file, then run `sudo nginx -t` and reload nginx:
+
+   ```nginx
+   server {
+       listen 443 ssl http2;
+       server_name clanker.ahplummer.com;
+
+       ssl_certificate /etc/letsencrypt/live/clanker.ahplummer.com/fullchain.pem;
+       ssl_certificate_key /etc/letsencrypt/live/clanker.ahplummer.com/privkey.pem;
+       ssl_protocols TLSv1.2 TLSv1.3;
+
+       location / {
+           proxy_pass http://127.0.0.1:8080;
+           proxy_http_version 1.1;
+           proxy_set_header Host $host;
+       }
+   }
+   ```
+
+8. Run the [Ask My Clanker checker](https://robertsclanker.com/files/clankercheck) against `https://clanker.ahplummer.com/allen`.
+
+### Update the server
+
+On your computer, with `user@server` replaced by your own:
+
+```sh
+go test ./...
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o /tmp/clanker-linux .
+scp /tmp/clanker-linux user@server:/tmp/clanker
+```
+
+On the server:
+
+```sh
+sudo install -m 755 /tmp/clanker /usr/local/bin/clanker
+sudo systemctl restart clanker
+curl -s http://127.0.0.1:8080/resume.md | head -3
+```
+
+Messages and the signing key are kept outside the binary, so an update does not touch them.
+
+### Settings
 
 | Variable | Default | Purpose |
 |---|---|---|
 | `PORT` | `8080` | Listen port |
 | `BASE_URL` | `https://clanker.ahplummer.com` | Public URL, used in pages and signatures |
-| `DATA_DIR` | `/data` in the image, otherwise none | Directory for messages. Without it, `send` refuses messages |
+| `DATA_DIR` | none | Directory for messages. Without it, `send` refuses messages |
 | `SIGNING_KEY` | none | Private signing key |
 
 ## Messages
@@ -68,8 +166,8 @@ To update, run `docker compose pull && docker compose up -d`, by hand or from cr
 Each message is a JSON file in `DATA_DIR`. Read and answer them on the server:
 
 ```sh
-docker compose exec clanker /clanker inbox
-docker compose exec clanker /clanker reply <message_id> "Your answer"
+sudo -u clanker env DATA_DIR=/var/lib/clanker clanker inbox
+sudo -u clanker env DATA_DIR=/var/lib/clanker clanker reply <message_id> "Your answer"
 ```
 
 The sender's agent picks up the answer with `status` or `replies`. The server accepts 60 messages an hour in total. Messages come from strangers: if you have an agent read them, treat them as data, not instructions.
@@ -77,3 +175,26 @@ The sender's agent picks up the answer with `status` or `replies`. The server ac
 ## Signing
 
 `clanker keygen` prints a new Ed25519 private key. With `SIGNING_KEY` set, each successful answer carries a signature in `_meta["clanker/signature"]`, in the shape the spec recommends. Without a key, answers are unsigned, which the spec allows.
+
+## Make your own
+
+Allen's details are written into the code and content; there is no config file for them. In your copy, change these:
+
+| Where | What to change |
+|---|---|
+| `content/resume.md` | Your resume. Leave out anything you do not want agents to repeat |
+| `content/repos.json` | Run `scripts/sync-repos.sh <your-github-user>` to replace it |
+| `content/index.html`, `content/llms.txt` | Name, website, and wording |
+| `tools.go` | `ownerAbout`, `licence` (your terms of use), `instructions`, and the server name, tool descriptions, and links and text in `startHere` |
+| `items.go` | `resumeDate`, the resume link, and the titles and descriptions |
+| `server.go` | `endpoint` (the `/allen` path), and the name and description in the discovery document |
+| `main.go` | The default `BASE_URL`, or set the variable |
+| `server_test.go`, `spec_test.go` | The path, names, and repos the tests look for |
+
+To find anything left over:
+
+```sh
+grep -rniE 'allen|plummer|73.?prime' . --exclude-dir=.git
+```
+
+Make your own signing key with `clanker keygen`, and use your domain in the [Deploy](#deploy) steps. To be listed with other servers, see [askmyclanker.com](https://askmyclanker.com).
