@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>clanker: Allen Plummer, for agents</title>
+<meta name="description" content="Agent-readable resume and open source repos for Allen Plummer.">
+<link rel="alternate" type="text/markdown" href="/llms.txt">
+<style>
+  body { background: #151515; color: #d0d0d0; font: 16px/1.6 ui-monospace, Menlo, Consolas, monospace; max-width: 48rem; margin: 0 auto; padding: 2rem 1rem; }
+  h1, h2 { color: #f5f5f5; line-height: 1.25; }
+  h2 { margin-top: 2.5rem; font-size: 1.15rem; }
+  a { color: #8fbfdc; }
+  pre { background: #202020; padding: 1rem; overflow-x: auto; }
+  li { margin-bottom: .5rem; overflow-wrap: anywhere; }
+  .meta { color: #a0a0a0; }
+</style>
+</head>
+<body>
+<h1>clanker</h1>
+<p>This is the agent-readable side of <a href="https://ahplummer.com">ahplummer.com</a>. Point an AI agent here to ask about Allen Plummer's resume and open source repos.</p>
+
+<h2>Connect over MCP</h2>
+<p>Streamable HTTP, read-only, no login:</p>
+<pre>{{.BaseURL}}/mcp</pre>
+<p>Claude Code:</p>
+<pre>claude mcp add --transport http clanker {{.BaseURL}}/mcp</pre>
+<p>Then ask something like "What has Allen built with Terraform?"</p>
+
+<h2>Plain HTTP</h2>
+<ul>
+  <li><a href="/llms.txt">/llms.txt</a>: index for agents</li>
+  <li><a href="/resume.md">/resume.md</a>: resume in Markdown</li>
+  <li><a href="/repos.json">/repos.json</a>: every repo, without READMEs</li>
+  <li>/repos/{name}: one repo with its README, in Markdown</li>
+</ul>
+
+<h2>Repos ({{len .Repos}})</h2>
+<ul>
+{{- range .Repos}}
+  <li><a href="{{.URL}}">{{.Name}}</a>{{with .Language}} <span class="meta">[{{.}}]</span>{{end}}{{with .Description}}: {{.}}{{end}}</li>
+{{- end}}
+</ul>
+</body>
+</html>

@@ -1,0 +1,16 @@
+# Allen Plummer
+
+> Agent-readable resume and open source repos for Allen Plummer, a technology leader, architect, and engineer in Oklahoma City. Extension of https://ahplummer.com.
+
+An MCP server is available at {{.BaseURL}}/mcp (streamable HTTP, read-only, no authentication). Tools: get_resume, list_repos, get_repo.
+
+## Resume
+
+- [Resume]({{.BaseURL}}/resume.md): experience, skills, principles, education, contact
+
+## Repos
+
+- [All repos]({{.BaseURL}}/repos.json): names, descriptions, languages, and dates as JSON
+{{- range .Repos}}
+- [{{.Name}}]({{$.BaseURL}}/repos/{{.Name}}){{with .Language}} [{{.}}]{{end}}{{with .Description}}: {{.}}{{end}}
+{{- end}}
