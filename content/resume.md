@@ -18,7 +18,8 @@ Technology Leader / Architect / Engineer / Developer
 
 2021 to present. OKC, OK / Remote. Multiple clients, direct and via Navalia.
 
-- Cloud infrastructure optimization, software engineering, DevOps, and platform engineering using Terraform, Go, CloudFormation, ARM templates, and Python
+- Cloud infrastructure optimization, software engineering, DevOps, and platform engineering using Terraform, Go, CloudFormation, ARM templates, and Python; AI agents and agent harnesses (local and cloud, open and closed weight)
+- Led technical efforts for top 5 QSR point-of-sale (POS) RFP
 - Enterprise, application, and data architectures
 
 ### Vice President: Architecture & Engineering, Wendy's
@@ -79,7 +80,7 @@ Self-rated out of 5:
 - Go / Python: 3.5
 - Bitcoin and crypto: 4
 
-Keywords: Delphi, .NET/C#, C/C++, Assembler, SQL, Go, Python, Azure, AWS, GCP, Terraform, Kubernetes, Docker, Leadership, Coaching, Management, Architect, Bitcoin, Blockchain, Lightning, REST, API, gRPC, Message Queue, Microservices, 12-Factor
+Keywords: AI Agents, LLM, MCP, Local Models, Platform Engineering, Enterprise Architecture, DevOps, IaC, Terraform, Kubernetes, Docker, AWS, Azure, GCP, Go, Python, .NET, C#, C/C++, SQL, REST, gRPC, Microservices, Bitcoin, Lightning, Leadership
 
 ## Education
 

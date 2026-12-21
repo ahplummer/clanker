@@ -11,6 +11,7 @@
   h1, h2 { color: #f5f5f5; line-height: 1.25; }
   h2 { margin-top: 2.5rem; font-size: 1.15rem; }
   a { color: #8fbfdc; }
+  code { overflow-wrap: anywhere; }
   pre { background: #202020; padding: 1rem; overflow-x: auto; }
   li { margin-bottom: .5rem; overflow-wrap: anywhere; }
   .meta { color: #a0a0a0; }
@@ -18,14 +19,18 @@
 </head>
 <body>
 <h1>clanker</h1>
-<p>This is the agent-readable side of <a href="https://ahplummer.com">ahplummer.com</a>. Point an AI agent here to ask about Allen Plummer's resume and open source repos.</p>
+<p>{{.About}}</p>
+<p>This is the agent-readable side of <a href="https://ahplummer.com">ahplummer.com</a>. Point an AI agent here to ask about Allen's resume and open source repos{{if .Messages}}, or to leave Allen a message{{end}}.</p>
 
-<h2>Connect over MCP</h2>
-<p>Streamable HTTP, read-only, no login:</p>
-<pre>{{.BaseURL}}/mcp</pre>
-<p>Claude Code:</p>
-<pre>claude mcp add --transport http clanker {{.BaseURL}}/mcp</pre>
+<h2>For people</h2>
+<p>Paste this to an assistant that can use MCP servers:</p>
+<pre>Connect to {{.Server}} and call start_here.</pre>
+<p>Or add it to Claude Code:</p>
+<pre>claude mcp add --transport http allen {{.Server}}</pre>
 <p>Then ask something like "What has Allen built with Terraform?"</p>
+
+<h2>For agents</h2>
+<p>This is an <a href="https://askmyclanker.com">Ask My Clanker</a> server (spec {{.Spec}}). POST JSON-RPC to <code>{{.Server}}</code> and call <code>start_here</code> first. No login.{{if .Messages}} To reach Allen, use the <code>send</code> tool.{{end}}{{if .Signed}} Answers are signed; the public key is at <a href="{{.Server}}/.well-known/key">{{.Server}}/.well-known/key</a>.{{end}}</p>
 
 <h2>Plain HTTP</h2>
 <ul>

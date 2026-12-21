@@ -1,0 +1,48 @@
+name: test and publish image
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27"
+      - run: go vet ./...
+      - run: go test -race ./...
+
+  image:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/ahplummer/clanker
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: docker build -t "$IMAGE:latest" -t "$IMAGE:$GITHUB_SHA" .
+      - name: Check that the image starts and can store a message
+        run: |
+          docker run -d --name clanker --read-only -v messages:/data -p 8080:8080 "$IMAGE:latest"
+          sleep 2
+          curl -fsS http://localhost:8080/resume.md > /dev/null
+          curl -fsS http://localhost:8080/allen \
+            -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+            -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"send","arguments":{"kind":"note","body":"ci","from_name":"ci"}}}' \
+            | grep -q message_id
+          docker exec clanker /clanker inbox
+      - name: Publish
+        if: github.event_name == 'push'
+        run: |
+          echo "${{ github.token }}" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE:latest"
+          docker push "$IMAGE:$GITHUB_SHA"

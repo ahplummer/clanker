@@ -58,30 +58,6 @@ func firstProseLine(readme string) string {
 	return ""
 }
 
-// searchRepos returns repos that contain every word of query and match
-// language. Empty filters match everything. Input order is kept.
-func searchRepos(repos []Repo, query, language string) []RepoSummary {
-	words := strings.Fields(strings.ToLower(query))
-	out := []RepoSummary{}
-	for _, r := range repos {
-		if language != "" && !strings.EqualFold(language, r.Language) {
-			continue
-		}
-		text := strings.ToLower(strings.Join([]string{r.Name, r.Description, r.Language, r.Readme}, "\n"))
-		match := true
-		for _, w := range words {
-			if !strings.Contains(text, w) {
-				match = false
-				break
-			}
-		}
-		if match {
-			out = append(out, r.RepoSummary)
-		}
-	}
-	return out
-}
-
 func findRepo(repos []Repo, name string) (Repo, bool) {
 	for _, r := range repos {
 		if strings.EqualFold(r.Name, name) {

@@ -1,24 +1,134 @@
-// Command clanker serves Allen Plummer's resume and public repos to AI agents
-// over MCP and plain HTTP.
+// Command clanker serves Allen Plummer's resume and public repos to AI agents,
+// and takes messages from them. It follows the askmyclanker/0.1 spec.
 package main
 
 import (
 	"cmp"
+	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"os"
 	"strings"
 	"time"
+	"unicode"
 )
 
-func main() {
-	port := cmp.Or(os.Getenv("PORT"), "8080")
-	baseURL := strings.TrimRight(cmp.Or(os.Getenv("BASE_URL"), "https://clanker.ahplummer.com"), "/")
+const usage = `usage:
+  clanker                    run the server
+  clanker keygen             print a new private signing key
+  clanker inbox              list messages
+  clanker reply <id> <text>  answer a message`
 
-	handler, err := newHandler(baseURL)
-	if err != nil {
+func main() {
+	log.SetFlags(0)
+	if err := run(os.Args[1:]); err != nil {
 		log.Fatal(err)
 	}
+}
+
+func run(args []string) error {
+	switch {
+	case len(args) == 0:
+		return serve()
+	case args[0] == "keygen" && len(args) == 1:
+		fmt.Println(generateSeed())
+		return nil
+	case args[0] == "inbox" && len(args) == 1:
+		return printInbox()
+	case args[0] == "reply" && len(args) == 3:
+		inbox, err := requireInbox()
+		if err != nil {
+			return err
+		}
+		return inbox.reply(args[1], args[2])
+	}
+	return errors.New(usage)
+}
+
+// inboxFromEnv returns nil if DATA_DIR is not set.
+func inboxFromEnv() (*Inbox, error) {
+	dir := os.Getenv("DATA_DIR")
+	if dir == "" {
+		return nil, nil
+	}
+	return openInbox(dir)
+}
+
+func requireInbox() (*Inbox, error) {
+	inbox, err := inboxFromEnv()
+	if err == nil && inbox == nil {
+		err = errors.New("DATA_DIR is not set")
+	}
+	return inbox, err
+}
+
+// signerFromEnv returns nil if SIGNING_KEY is not set.
+func signerFromEnv() (*Signer, error) {
+	seed := strings.TrimSpace(os.Getenv("SIGNING_KEY"))
+	if seed == "" {
+		return nil, nil
+	}
+	return newSigner(seed)
+}
+
+// printable drops control characters, so a message cannot drive the terminal.
+func printable(s string) string {
+	return strings.Map(func(r rune) rune {
+		if r == '\n' || unicode.IsPrint(r) {
+			return r
+		}
+		return -1
+	}, s)
+}
+
+func printInbox() error {
+	inbox, err := requireInbox()
+	if err != nil {
+		return err
+	}
+	msgs, err := inbox.all()
+	if err != nil {
+		return err
+	}
+	for _, m := range msgs {
+		fmt.Printf("%s  %s  %s from %s\n", m.ID, m.ReceivedAt.Format(time.RFC3339), m.Kind, printable(m.FromName))
+		if m.About != "" {
+			fmt.Printf("  about: %s\n", printable(m.About))
+		}
+		if m.ReplyTo != "" {
+			fmt.Printf("  reply to: %s\n", printable(m.ReplyTo))
+		}
+		fmt.Printf("  %s\n", strings.ReplaceAll(printable(m.Body), "\n", "\n  "))
+		if m.Answer != nil {
+			fmt.Printf("  answered: %s\n", strings.ReplaceAll(m.Answer.Text, "\n", "\n  "))
+		}
+		fmt.Println()
+	}
+	return nil
+}
+
+func serve() error {
+	baseURL := strings.TrimRight(cmp.Or(os.Getenv("BASE_URL"), "https://clanker.ahplummer.com"), "/")
+	signer, err := signerFromEnv()
+	if err != nil {
+		return err
+	}
+	if signer == nil {
+		log.Print("SIGNING_KEY is not set: answers will not be signed")
+	}
+	inbox, err := inboxFromEnv()
+	if err != nil {
+		return err
+	}
+	if inbox == nil {
+		log.Print("DATA_DIR is not set: messages are off")
+	}
+	handler, err := newHandler(baseURL, signer, inbox)
+	if err != nil {
+		return err
+	}
+	port := cmp.Or(os.Getenv("PORT"), "8080")
 	srv := &http.Server{
 		Addr:              ":" + port,
 		Handler:           handler,
@@ -27,6 +137,6 @@ func main() {
 		WriteTimeout:      30 * time.Second,
 		IdleTimeout:       2 * time.Minute,
 	}
-	log.Printf("listening on :%s, advertising %s", port, baseURL)
-	log.Fatal(srv.ListenAndServe())
+	log.Printf("listening on :%s, advertising %s%s", port, baseURL, endpoint)
+	return srv.ListenAndServe()
 }

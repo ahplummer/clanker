@@ -2,7 +2,7 @@
 
 > Agent-readable resume and open source repos for Allen Plummer, a technology leader, architect, and engineer in Oklahoma City. Extension of https://ahplummer.com.
 
-An MCP server is available at {{.BaseURL}}/mcp (streamable HTTP, read-only, no authentication). Tools: get_resume, list_repos, get_repo.
+This is an Ask My Clanker server (spec {{.Spec}}). The MCP endpoint is {{.Server}} (streamable HTTP, no login). Call start_here first.{{if .Messages}} To leave Allen a message, use the send tool.{{end}}
 
 ## Resume
 
