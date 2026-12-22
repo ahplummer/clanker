@@ -67,7 +67,8 @@ func logMessage(kind string) {
 	if !slices.Contains([]string{"question", "lead", "comment", "correction", "note", "receipt"}, kind) {
 		kind = "other"
 	}
-	logEvent("message", map[string]any{"kind": kind})
+	// Influx stores kind as a tag and needs at least one number with it.
+	logEvent("message", map[string]any{"kind": kind, "count": 1})
 }
 
 func logInbox(b *Inbox) {

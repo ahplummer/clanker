@@ -191,7 +191,7 @@ The server logs one line of JSON for each event. `journalctl -u clanker -o cat |
 | `event` | When | Fields |
 |---|---|---|
 | `call` | Each tool call | `tool`, `ms`, `ok`, `agent` (the User-Agent header) |
-| `message` | Each new message | `kind` |
+| `message` | Each new message | `kind`, `count` (always 1) |
 | `inbox` | At start, then hourly | `total`, `unanswered` |
 
 Message text, sender names, addresses and search words are left out.

@@ -83,6 +83,9 @@ func TestCallsAndMessagesAreLogged(t *testing.T) {
 			}
 			got = append(got, e["tool"].(string)+" "+status)
 		case "message":
+			if e["count"] != 1.0 {
+				t.Errorf("count = %v", e["count"])
+			}
 			got = append(got, "message "+e["kind"].(string))
 		}
 	}
