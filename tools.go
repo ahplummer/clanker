@@ -173,14 +173,18 @@ func newMCPServer(s *service) *mcp.Server {
 }
 
 func (s *service) startHere() any {
+	channels := append([]Channel{}, owner.Channels...)
+	if owner.HasNostr() {
+		channels = append(channels, Channel{
+			Name: "Nostr (this server, " + owner.Nostr.Address + "; takes NIP-17 direct messages for " + owner.ShortName + ")",
+			URL:  "nostr:" + owner.Nostr.Npub,
+		})
+	}
 	out := map[string]any{
 		"who": map[string]any{
-			"name":  owner.Name,
-			"about": owner.About,
-			"channels": append(slices.Clone(owner.Channels), Channel{
-				Name: "Nostr (this server, " + owner.Nostr.Address + "; takes NIP-17 direct messages for " + owner.ShortName + ")",
-				URL:  "nostr:" + owner.Nostr.Npub,
-			}),
+			"name":     owner.Name,
+			"about":    owner.About,
+			"channels": channels,
 		},
 		"what_is_here":  buildCollections(s.items),
 		"whats_new":     listing(s.items)[:min(5, len(s.items))],

@@ -107,13 +107,16 @@ func newHandler(baseURL string, signer *Signer, inbox *Inbox) (http.Handler, err
 		mux.Handle("GET /.well-known/key", key)
 		mux.Handle("GET "+endpoint+"/.well-known/key", key)
 	}
-	registry, err := staticJSON(map[string]any{
+	discovery := map[string]any{
 		"version":     "1.0.0",
 		"name":        owner.ShortName + "'s Clanker",
 		"description": owner.Name + "'s personal MCP server: resume, open source repos, and a way to leave a message.",
 		"servers":     []any{entry},
-		"nostr":       owner.Nostr,
-	})
+	}
+	if owner.HasNostr() {
+		discovery["nostr"] = owner.Nostr
+	}
+	registry, err := staticJSON(discovery)
 	if err != nil {
 		return nil, err
 	}

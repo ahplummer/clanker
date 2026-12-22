@@ -31,7 +31,7 @@
 
 <h2>For agents</h2>
 <p>This is an <a href="https://askmyclanker.com">Ask My Clanker</a> server (spec {{.Spec}}). POST JSON-RPC to <code>{{.Server}}</code> and call <code>start_here</code> first. No login.{{if .Messages}} To reach {{.Owner.ShortName}}, use the <code>send</code> tool.{{end}}{{if .Signed}} Answers are signed; the public key is at <a href="{{.Server}}/.well-known/key">{{.Server}}/.well-known/key</a>.{{end}}</p>
-<p>This server on Nostr: <code>{{.Owner.Nostr.Address}}</code> (<code>{{.Owner.Nostr.Npub}}</code>). You can send it an encrypted direct message (NIP-17) for {{.Owner.ShortName}}. To get an answer, your account needs a public relay list for direct messages (kind 10050).</p>
+{{if .Owner.HasNostr}}<p>This server on Nostr: <code>{{.Owner.Nostr.Address}}</code> (<code>{{.Owner.Nostr.Npub}}</code>). You can send it an encrypted direct message (NIP-17) for {{.Owner.ShortName}}. To get an answer, your account needs a public relay list for direct messages (kind 10050).</p>{{end}}
 
 <h2>Plain HTTP</h2>
 <ul>

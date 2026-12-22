@@ -1,4 +1,4 @@
-// Command clanker serves Allen Plummer's resume and public repos to AI agents,
+// Command clanker serves a person's resume and public repos to AI agents,
 // and takes messages from them. It follows the askmyclanker/0.1 spec.
 package main
 
@@ -116,6 +116,9 @@ func printInbox() error {
 }
 
 func serve() error {
+	if err := checkContent(); err != nil {
+		return err
+	}
 	baseURL := strings.TrimRight(cmp.Or(os.Getenv("BASE_URL"), owner.BaseURL), "/")
 	signer, err := signerFromEnv()
 	if err != nil {

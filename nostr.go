@@ -81,6 +81,9 @@ type dmSent struct {
 }
 
 func runNostr() error {
+	if err := checkContent(); err != nil {
+		return err
+	}
 	sk, err := parseNostrKey(os.Getenv("NOSTR_KEY"))
 	if err != nil {
 		return err
@@ -124,7 +127,9 @@ func runNostr() error {
 
 	npub := nip19.EncodeNpub(sk.Public())
 	log.Printf("nostr: receiving messages to %s on %s", npub, strings.Join(b.relays, ", "))
-	if npub != owner.Nostr.Npub {
+	if !owner.HasNostr() {
+		log.Print("nostr: content/owner.json has no nostr identity, so the site does not show this one")
+	} else if npub != owner.Nostr.Npub {
 		log.Printf("nostr: this is not the key that the site shows (%s)", owner.Nostr.Npub)
 	}
 	b.run(context.Background())

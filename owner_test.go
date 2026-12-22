@@ -14,7 +14,7 @@ func TestNothingPersonalOutsideTheContent(t *testing.T) {
 	var err error
 	owner, err = parseOwnerFile([]byte(`{"id": "sam", "name": "Sam Doe", "short_name": "Sam", "tagline": "a baker",
 		"about": "Sam bakes.", "base_url": "https://sam.example", "website": "https://doe.example", "resume_url": "https://doe.example/cv",
-		"resume_date": "2026-01-02", "example_topic": "rye", "nostr": {"address": "bot@doe.example", "npub": "npub1sam"}}`))
+		"resume_date": "2026-01-02", "example_topic": "rye", "starters": ["What does Sam bake?"]}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -29,7 +29,7 @@ func TestNothingPersonalOutsideTheContent(t *testing.T) {
 		t.Fatal(err)
 	}
 	ts := newTestServer(t, signer, inbox)
-	personal := regexp.MustCompile(`(?i)allen|plummer|73.?prime|wendy|oklahoma|terraform|` + oldOwner.Nostr.Npub)
+	personal := regexp.MustCompile(`(?i)allen|plummer|73.?prime|wendy|oklahoma|terraform|nostr|npub|null`) // Sam has no Nostr identity
 	check := func(name, text string) {
 		if found := personal.FindString(text); found != "" {
 			t.Errorf("%s still has %q", name, found)
@@ -59,19 +59,49 @@ func TestNothingPersonalOutsideTheContent(t *testing.T) {
 	}
 	_, text := call(t, session, "start_here", nil)
 	check("start_here", text)
-	if !strings.Contains(text, "how_to_reach_sam") || !strings.Contains(text, "bot@doe.example") {
+	if !strings.Contains(text, "how_to_reach_sam") || !strings.Contains(text, "What does Sam bake?") {
 		t.Errorf("start_here = %s", text)
 	}
 }
 
-func TestOwnerFileMistakes(t *testing.T) {
-	for file, want := range map[string]string{
-		`{"nmae": "Sam", "resume_date": "2026-01-02"}`: "nmae",
-		`{"name": "Sam", "resume_date": "January"}`:    "resume_date",
-		`{"name": "Sam",}`:                             "owner.json",
-	} {
-		if _, err := parseOwnerFile([]byte(file)); err == nil || !strings.Contains(err.Error(), want) {
-			t.Errorf("%s: error %v, want one about %q", file, err, want)
+func TestContentIsComplete(t *testing.T) {
+	if err := checkContent(); err != nil {
+		t.Fatal(err)
+	}
+	old := resumeMD
+	t.Cleanup(func() { resumeMD = old })
+	for _, resume := range []string{" \n", "# REPLACE-ME"} {
+		resumeMD = resume
+		if err := checkContent(); err == nil || !strings.Contains(err.Error(), "resume.md") {
+			t.Errorf("resume %q: error %v", resume, err)
 		}
+	}
+}
+
+func TestOwnerFileMistakes(t *testing.T) {
+	good := string(ownerJSON)
+	for _, tc := range []struct{ old, new, want string }{
+		{`"tagline"`, `"tagilne"`, "tagilne"},
+		{`"2026-12-21"`, `"December"`, "resume_date must look like"},
+		{`"id": "allen"`, `"id": "Allen P"`, "id can only have"},
+		{`"id": "allen"`, `"id": ""`, "id is missing"},
+		{`"short_name": "Allen"`, `"short_name": "REPLACE-ME"`, "placeholder"},
+		{`"website": "https://ahplummer.com"`, `"website": "ahplummer.com"`, "website must be a full address"},
+		{`"url": "https://gitlab.com/73prime"`, `"url": ""`, "channel 3 needs"},
+		{`"clanker@ahplummer.com"`, `"clanker"`, "nostr.address must look like"},
+		{owner.Nostr.Npub, "npub1wrong", "nostr.npub is not"},
+		{owner.Nostr.Npub, "", "nostr.npub is not"},
+	} {
+		bad := strings.Replace(good, tc.old, tc.new, 1)
+		if bad == good {
+			t.Fatalf("%s is not in owner.json", tc.old)
+		}
+		if _, err := parseOwnerFile([]byte(bad)); err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%s: error %v, want %q", tc.new, err, tc.want)
+		}
+	}
+	_, err := parseOwnerFile([]byte(`{}`))
+	if err == nil || strings.Count(err.Error(), "is missing") != 10 {
+		t.Errorf("an empty file should list every missing field: %v", err)
 	}
 }

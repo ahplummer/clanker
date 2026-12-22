@@ -35,7 +35,7 @@ Run the tests with `go test ./...`.
 Content is built into the binary. After a change, rebuild and copy it to the server (see [Update the server](#update-the-server)).
 
 - Resume: `content/resume.md` is a separate copy of the resume. Publishing a new PDF does not change it. After you update the PDF, make the same edits in `content/resume.md`, and set `resume_date` in `content/owner.json`.
-- Your details: `content/owner.json` has your name, bio, links, server address and path (`id`), example questions, and the server's Nostr identity. If your title or employer changed, update `about` and `tagline`.
+- Your details: `content/owner.json` has your name, bio, links, server address and path (`id`), example questions, and the server's Nostr identity. If your title or employer changed, update `about` and `tagline`. Everything is required except `channels`, `github_user` (used by the sync script), and `nostr`. Leave `nostr` out if the server has no Nostr identity. If something is missing, or still says `REPLACE-ME`, the server does not start and lists what to change. `go test ./...` finds the same problems before you deploy.
 - Repos: run `scripts/sync-repos.sh` (needs `gh` and `jq`). It snapshots public, non-fork repos and their READMEs into `content/repos.json`. The GitHub name comes from `github_user` in `content/owner.json`.
 
 ## Deploy
