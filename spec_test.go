@@ -28,7 +28,7 @@ func newTestServer(t *testing.T, signer *Signer, inbox *Inbox) *httptest.Server 
 func connect(t *testing.T, ts *httptest.Server) *mcp.ClientSession {
 	t.Helper()
 	client := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "0"}, nil)
-	session, err := client.Connect(context.Background(), &mcp.StreamableClientTransport{Endpoint: ts.URL + endpoint}, nil)
+	session, err := client.Connect(context.Background(), &mcp.StreamableClientTransport{Endpoint: ts.URL + owner.Endpoint()}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -130,7 +130,7 @@ func TestSignature(t *testing.T) {
 	if err := json.Unmarshal([]byte(payload), &p); err != nil {
 		t.Fatal(err)
 	}
-	if p.Content != text || p.Issuer != testBase+endpoint || p.Tool != "get_item" {
+	if p.Content != text || p.Issuer != testBase+owner.Endpoint() || p.Tool != "get_item" {
 		t.Error("the payload does not commit to the answer that was delivered")
 	}
 	if _, err := newSigner("short"); err == nil {

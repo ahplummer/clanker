@@ -116,7 +116,7 @@ func printInbox() error {
 }
 
 func serve() error {
-	baseURL := strings.TrimRight(cmp.Or(os.Getenv("BASE_URL"), "https://clanker.ahplummer.com"), "/")
+	baseURL := strings.TrimRight(cmp.Or(os.Getenv("BASE_URL"), owner.BaseURL), "/")
 	signer, err := signerFromEnv()
 	if err != nil {
 		return err
@@ -157,6 +157,6 @@ func serve() error {
 		WriteTimeout:      30 * time.Second,
 		IdleTimeout:       2 * time.Minute,
 	}
-	log.Printf("listening on :%s, advertising %s%s", port, baseURL, endpoint)
+	log.Printf("listening on :%s, advertising %s%s", port, baseURL, owner.Endpoint())
 	return srv.ListenAndServe()
 }

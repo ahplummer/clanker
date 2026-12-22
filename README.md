@@ -34,8 +34,9 @@ Run the tests with `go test ./...`.
 
 Content is built into the binary. After a change, rebuild and copy it to the server (see [Update the server](#update-the-server)).
 
-- Resume: `content/resume.md` is a separate copy of the resume. Publishing a new PDF does not change it. After you update the PDF, make the same edits in `content/resume.md`, and set `resumeDate` in `items.go`. If your title or employer changed, also update `ownerAbout` in `tools.go`.
-- Repos: run `scripts/sync-repos.sh` (needs `gh` and `jq`). It snapshots public, non-fork repos and their READMEs into `content/repos.json`.
+- Resume: `content/resume.md` is a separate copy of the resume. Publishing a new PDF does not change it. After you update the PDF, make the same edits in `content/resume.md`, and set `resume_date` in `content/owner.json`.
+- Your details: `content/owner.json` has your name, bio, links, server address and path (`id`), example questions, and the server's Nostr identity. If your title or employer changed, update `about` and `tagline`.
+- Repos: run `scripts/sync-repos.sh` (needs `gh` and `jq`). It snapshots public, non-fork repos and their READMEs into `content/repos.json`. The GitHub name comes from `github_user` in `content/owner.json`.
 
 ## Deploy
 
@@ -158,7 +159,7 @@ Messages and the signing key are kept outside the binary, so an update does not 
 | Variable | Default | Purpose |
 |---|---|---|
 | `PORT` | `8080` | Listen port |
-| `BASE_URL` | `https://clanker.ahplummer.com` | Public URL, used in pages and signatures |
+| `BASE_URL` | `base_url` in `content/owner.json` | Public URL, used in pages and signatures |
 | `DATA_DIR` | none | Directory for messages. Without it, `send` refuses messages |
 | `SIGNING_KEY` | none | Private signing key |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | none | Where to send new messages, and take answers. Set both or neither |

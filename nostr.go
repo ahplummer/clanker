@@ -124,8 +124,8 @@ func runNostr() error {
 
 	npub := nip19.EncodeNpub(sk.Public())
 	log.Printf("nostr: receiving messages to %s on %s", npub, strings.Join(b.relays, ", "))
-	if npub != nostrNpub {
-		log.Printf("nostr: this is not the key that the site shows (%s)", nostrNpub)
+	if npub != owner.Nostr.Npub {
+		log.Printf("nostr: this is not the key that the site shows (%s)", owner.Nostr.Npub)
 	}
 	b.run(context.Background())
 	return nil

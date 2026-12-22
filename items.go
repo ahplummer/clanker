@@ -29,19 +29,16 @@ type Collection struct {
 	Items       int    `json:"items"`
 }
 
-// resumeDate is when content/resume.md last changed in substance.
-var resumeDate = time.Date(2026, 12, 21, 0, 0, 0, 0, time.UTC)
-
 func buildItems(resume string, repos []Repo) []Item {
 	items := []Item{{
 		ID:          "resume",
 		Collection:  "resume",
 		Kind:        "text",
 		Type:        "resume",
-		Title:       "Allen Plummer's resume",
-		Date:        resumeDate,
+		Title:       owner.Name + "'s resume",
+		Date:        owner.resumeDate,
 		Summary:     "Work history, skills, principles, education and contact details.",
-		OriginalURL: "https://ahplummer.com/resume.pdf",
+		OriginalURL: owner.ResumeURL,
 		Text:        resume,
 	}}
 	for _, r := range repos {
@@ -62,8 +59,8 @@ func buildItems(resume string, repos []Repo) []Item {
 
 func buildCollections(items []Item) []Collection {
 	cols := []Collection{
-		{ID: "resume", Title: "Resume", Description: "Allen Plummer's work history, skills and contact details."},
-		{ID: "repos", Title: "Open source repos", Description: "Allen Plummer's public GitHub repos with their READMEs. Forks are left out. Dates are the last push."},
+		{ID: "resume", Title: "Resume", Description: owner.Name + "'s work history, skills and contact details."},
+		{ID: "repos", Title: "Open source repos", Description: owner.Name + "'s public GitHub repos with their READMEs. Forks are left out. Dates are the last push."},
 	}
 	for i := range cols {
 		for _, it := range items {

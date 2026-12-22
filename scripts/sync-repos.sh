@@ -3,8 +3,9 @@
 # Requires: gh (authenticated), jq. Usage: scripts/sync-repos.sh [github-user]
 set -euo pipefail
 
-user="${1:-ahplummer}"
-out="$(cd "$(dirname "$0")/.." && pwd)/content/repos.json"
+content="$(cd "$(dirname "$0")/.." && pwd)/content"
+user="${1:-$(jq -er .github_user "$content/owner.json")}"
+out="$content/repos.json"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 

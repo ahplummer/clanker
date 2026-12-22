@@ -1,0 +1,29 @@
+{
+  "id": "allen",
+  "name": "Allen Plummer",
+  "short_name": "Allen",
+  "tagline": "a technology leader, architect, and engineer in Oklahoma City",
+  "about": "Allen Plummer is a technology leader, architect, engineer and developer in Oklahoma City. Allen runs the consultancy 73 Prime, LLC, and was Vice President of Architecture & Engineering at Wendy's.",
+  "base_url": "https://clanker.ahplummer.com",
+  "website": "https://ahplummer.com",
+  "github_user": "ahplummer",
+  "resume_url": "https://ahplummer.com/resume.pdf",
+  "resume_date": "2026-12-21",
+  "channels": [
+    {"name": "Website", "url": "https://ahplummer.com"},
+    {"name": "GitHub", "url": "https://github.com/ahplummer"},
+    {"name": "GitLab", "url": "https://gitlab.com/73prime"},
+    {"name": "LinkedIn", "url": "https://linkedin.com/in/aplummer"},
+    {"name": "73 Prime (consultancy)", "url": "https://73prime.io"}
+  ],
+  "example_topic": "Terraform",
+  "starters": [
+    "Summarize Allen's experience leading platform engineering teams.",
+    "Which of Allen's repos use Terraform?",
+    "What is Allen working on lately?"
+  ],
+  "nostr": {
+    "address": "clanker@ahplummer.com",
+    "npub": "npub1carrvepakl6nfektu0w46x26555sw6ucsv8p0p0uth2ggtngr97snf9jfq"
+  }
+}

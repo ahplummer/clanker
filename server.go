@@ -12,16 +12,6 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// endpoint is the path of the MCP server.
-const endpoint = "/allen"
-
-// The server's own Nostr identity, not Allen's personal one. The address is
-// verified by https://ahplummer.com/.well-known/nostr.json.
-const (
-	nostrAddress = "clanker@ahplummer.com"
-	nostrNpub    = "npub1carrvepakl6nfektu0w46x26555sw6ucsv8p0p0uth2ggtngr97snf9jfq"
-)
-
 var (
 	//go:embed content/resume.md
 	resumeMD string
@@ -56,13 +46,14 @@ func newHandler(baseURL string, signer *Signer, inbox *Inbox) (http.Handler, err
 	for i, r := range repos {
 		summaries[i] = r.RepoSummary
 	}
+	endpoint := owner.Endpoint()
 	server := baseURL + endpoint
 	page := struct {
-		BaseURL, Server, Spec, About string
-		NostrAddress, NostrNpub      string
-		Signed, Messages             bool
-		Repos                        []RepoSummary
-	}{baseURL, server, spec, ownerAbout, nostrAddress, nostrNpub, signer != nil, inbox != nil, summaries}
+		Owner                 Owner
+		BaseURL, Server, Spec string
+		Signed, Messages      bool
+		Repos                 []RepoSummary
+	}{owner, baseURL, server, spec, signer != nil, inbox != nil, summaries}
 
 	var index, llms bytes.Buffer
 	indexTmpl, err := htmltemplate.New("index").Parse(indexHTML)
@@ -105,7 +96,7 @@ func newHandler(baseURL string, signer *Signer, inbox *Inbox) (http.Handler, err
 	mux.Handle("GET /{$}", home)
 
 	entry := map[string]string{
-		"name": "allen", "title": "Allen Plummer", "url": server, "transport": "http", "authentication": "none",
+		"name": owner.ID, "title": owner.Name, "url": server, "transport": "http", "authentication": "none",
 	}
 	if signer != nil {
 		entry["publicKey"] = server + "/.well-known/key"
@@ -118,10 +109,10 @@ func newHandler(baseURL string, signer *Signer, inbox *Inbox) (http.Handler, err
 	}
 	registry, err := staticJSON(map[string]any{
 		"version":     "1.0.0",
-		"name":        "Allen's Clanker",
-		"description": "Allen Plummer's personal MCP server: resume, open source repos, and a way to leave a message.",
+		"name":        owner.ShortName + "'s Clanker",
+		"description": owner.Name + "'s personal MCP server: resume, open source repos, and a way to leave a message.",
 		"servers":     []any{entry},
-		"nostr":       map[string]string{"address": nostrAddress, "npub": nostrNpub},
+		"nostr":       owner.Nostr,
 	})
 	if err != nil {
 		return nil, err

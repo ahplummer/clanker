@@ -58,10 +58,10 @@ func decodeNpub(s string) string {
 }
 
 func TestNostrIdentity(t *testing.T) {
-	if got := decodeNpub(nostrNpub); got != nostrHex {
+	if got := decodeNpub(owner.Nostr.Npub); got != nostrHex {
 		t.Errorf("nostrNpub decodes to %q, want %q", got, nostrHex)
 	}
-	if got := decodeNpub(nostrNpub[:len(nostrNpub)-1] + "p"); got != "" {
+	if got := decodeNpub(owner.Nostr.Npub[:len(owner.Nostr.Npub)-1] + "p"); got != "" {
 		t.Errorf("accepted a bad checksum: %q", got)
 	}
 	ts := newTestServer(t, nil, nil)
@@ -75,11 +75,11 @@ func TestNostrIdentity(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !strings.Contains(string(body), nostrNpub) || !strings.Contains(string(body), nostrAddress) {
+		if !strings.Contains(string(body), owner.Nostr.Npub) || !strings.Contains(string(body), owner.Nostr.Address) {
 			t.Errorf("%s does not show the Nostr identity", path)
 		}
 	}
-	if _, text := call(t, connect(t, ts), "start_here", nil); !strings.Contains(text, "nostr:"+nostrNpub) {
+	if _, text := call(t, connect(t, ts), "start_here", nil); !strings.Contains(text, "nostr:"+owner.Nostr.Npub) {
 		t.Error("start_here does not link the Nostr identity")
 	}
 }

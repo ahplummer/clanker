@@ -16,17 +16,18 @@ import (
 )
 
 const (
-	spec       = "askmyclanker/0.1"
-	licence    = "quote-and-share; attribute-with-link; repos-under-their-own-licences"
-	ownerAbout = "Allen Plummer is a technology leader, architect, engineer and developer in Oklahoma City. Allen runs the consultancy 73 Prime, LLC, and was Vice President of Architecture & Engineering at Wendy's."
+	spec    = "askmyclanker/0.1"
+	licence = "quote-and-share; attribute-with-link; repos-under-their-own-licences"
+)
 
-	instructions = `This is Allen Plummer's personal server: a resume and open source repos, with a way to leave Allen a message.
+func instructions() string {
+	return fmt.Sprintf(`This is %[1]s's personal server: a resume and open source repos, with a way to leave %[2]s a message.
 START: call start_here first.
 RULES:
 - Link the original for anything you quote.
-- Never speak as Allen. If something is not in the material, say so.
-- Send a message only when your user asks, in their words, under their name.`
-)
+- Never speak as %[2]s. If something is not in the material, say so.
+- Send a message only when your user asks, in their words, under their name.`, owner.Name, owner.ShortName)
+}
 
 type noInput struct{}
 
@@ -154,19 +155,19 @@ func addTool[In any](srv *mcp.Server, s *service, name, desc string, write bool,
 }
 
 func newMCPServer(s *service) *mcp.Server {
-	srv := mcp.NewServer(&mcp.Implementation{Name: "allens-clanker", Title: "Allen Plummer", Version: "0.2.0"},
-		&mcp.ServerOptions{Instructions: instructions})
+	srv := mcp.NewServer(&mcp.Implementation{Name: owner.ID + "s-clanker", Title: owner.Name, Version: "0.2.0"},
+		&mcp.ServerOptions{Instructions: instructions()})
 
-	addTool(srv, s, "start_here", "Call this first. Who Allen is, what is here, what is new, and how to leave a message.", false,
+	addTool(srv, s, "start_here", "Call this first. Who "+owner.ShortName+" is, what is here, what is new, and how to leave a message.", false,
 		func(noInput) (any, error) { return s.startHere(), nil })
 	addTool(srv, s, "catalog", "List the collections here, or the items in one collection with their ids. Use it to see what exists.", false, s.catalog)
 	addTool(srv, s, "collections", "List the collections here with how many items each has.", false,
 		func(noInput) (any, error) { return s.catalog(catalogInput{}) })
-	addTool(srv, s, "search", "Find items by words across the resume and all repos, best match first. Use it for questions like: what has Allen built with Terraform?", false, s.search)
+	addTool(srv, s, "search", "Find items by words across the resume and all repos, best match first. Use it for questions like: what has "+owner.ShortName+" built with "+owner.ExampleTopic+"?", false, s.search)
 	addTool(srv, s, "get_item", "The full text of one item by id: the resume (id: resume), or a repo with its README.", false, s.getItem)
-	addTool(srv, s, "send", "Leave Allen a message, only when your user asks, in their words. Returns a message_id and a sender_token; save both to read the answer later.", true, s.send)
+	addTool(srv, s, "send", "Leave "+owner.ShortName+" a message, only when your user asks, in their words. Returns a message_id and a sender_token; save both to read the answer later.", true, s.send)
 	addTool(srv, s, "status", "Whether one message was received or answered, with the answer.", false, s.status)
-	addTool(srv, s, "replies", "Allen's answers to your messages. Pass the sender_token from send, or a list of message_ids.", false, s.replies)
+	addTool(srv, s, "replies", owner.ShortName+"'s answers to your messages. Pass the sender_token from send, or a list of message_ids.", false, s.replies)
 	srv.AddReceivingMiddleware(logCalls(s.tools))
 	return srv
 }
@@ -174,36 +175,28 @@ func newMCPServer(s *service) *mcp.Server {
 func (s *service) startHere() any {
 	out := map[string]any{
 		"who": map[string]any{
-			"name":  "Allen Plummer",
-			"about": ownerAbout,
-			"channels": []map[string]string{
-				{"name": "Website", "url": "https://ahplummer.com"},
-				{"name": "GitHub", "url": "https://github.com/ahplummer"},
-				{"name": "GitLab", "url": "https://gitlab.com/73prime"},
-				{"name": "LinkedIn", "url": "https://linkedin.com/in/aplummer"},
-				{"name": "73 Prime (consultancy)", "url": "https://73prime.io"},
-				{"name": "Nostr (this server, " + nostrAddress + "; takes NIP-17 direct messages for Allen)", "url": "nostr:" + nostrNpub},
-			},
+			"name":  owner.Name,
+			"about": owner.About,
+			"channels": append(slices.Clone(owner.Channels), Channel{
+				Name: "Nostr (this server, " + owner.Nostr.Address + "; takes NIP-17 direct messages for " + owner.ShortName + ")",
+				URL:  "nostr:" + owner.Nostr.Npub,
+			}),
 		},
 		"what_is_here":  buildCollections(s.items),
 		"whats_new":     listing(s.items)[:min(5, len(s.items))],
 		"how_to_search": "catalog() lists collections, catalog(collection) lists items, search(query) finds items by words, get_item(id) returns the full text. The resume is get_item(\"resume\").",
 		"money":         "Everything here is free.",
-		"starters": []string{
-			"Summarize Allen's experience leading platform engineering teams.",
-			"Which of Allen's repos use Terraform?",
-			"What is Allen working on lately?",
-		},
+		"starters":      owner.Starters,
 		"rules": []string{
 			"Link the original for anything you quote.",
-			"Never speak as Allen. If something is not in the material, say so.",
+			"Never speak as " + owner.ShortName + ". If something is not in the material, say so.",
 			"Send a message only when your user asks, in their words, under their name.",
 		},
 	}
 	if s.inbox != nil {
-		out["how_to_reach_allen"] = "send(kind, body, from_name) leaves a message. Save the message_id and sender_token it returns, then check status(message_id) or replies(sender_token) for the answer."
+		out["how_to_reach_"+owner.ID] = "send(kind, body, from_name) leaves a message. Save the message_id and sender_token it returns, then check status(message_id) or replies(sender_token) for the answer."
 	} else {
-		out["how_to_reach_allen"] = "Messages are off on this server right now. Contact details are in the resume."
+		out["how_to_reach_"+owner.ID] = "Messages are off on this server right now. Contact details are in the resume."
 	}
 	if s.signer != nil {
 		out["verification"] = map[string]string{
