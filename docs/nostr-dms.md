@@ -174,7 +174,7 @@ A direct message from Allen's key is an answer, and is not stored as a message. 
 - Clanker confirms each answer, and says if one could not be delivered. These notices are held in memory, so a restart can lose one, but not the answer.
 - Saving an answer rewrites the message file. If Allen answers the same message with `clanker reply` in the same instant, one of the two answers is lost.
 
-Not known yet: which tag 0xchat uses for replies. Clanker accepts `e` tags, with or without a `reply` marker, and `q` tags. The code works in any app.
+Clanker accepts `e` tags, with or without a `reply` marker, and `q` tags. Replies from 0xchat were tested on 2026-12-22 and work. The code works in any app.
 
 ### Why not White Noise
 
