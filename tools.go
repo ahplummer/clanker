@@ -279,6 +279,9 @@ func (s *service) message(id string) (Message, error) {
 		return Message{}, userError{errNoMessage}
 	}
 	m, err := s.inbox.get(id)
+	if err == nil && m.Nostr != nil {
+		m, err = Message{}, errNoMessage // answers to these go out over Nostr only
+	}
 	if errors.Is(err, errNoMessage) {
 		err = userError{fmt.Errorf("%w: %q", errNoMessage, id)}
 	}

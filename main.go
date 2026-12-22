@@ -18,7 +18,8 @@ const usage = `usage:
   clanker                    run the server
   clanker keygen             print a new private signing key
   clanker inbox              list messages
-  clanker reply <id> <text>  answer a message`
+  clanker reply <id> <text>  answer a message
+  clanker nostr              receive and answer Nostr direct messages`
 
 func main() {
 	log.SetFlags(0)
@@ -36,6 +37,8 @@ func run(args []string) error {
 		return nil
 	case args[0] == "inbox" && len(args) == 1:
 		return printInbox()
+	case args[0] == "nostr" && len(args) == 1:
+		return runNostr()
 	case args[0] == "reply" && len(args) == 3:
 		inbox, err := requireInbox()
 		if err != nil {
@@ -102,6 +105,9 @@ func printInbox() error {
 		fmt.Printf("  %s\n", strings.ReplaceAll(printable(m.Body), "\n", "\n  "))
 		if m.Answer != nil {
 			fmt.Printf("  answered: %s\n", strings.ReplaceAll(m.Answer.Text, "\n", "\n  "))
+			if m.Nostr != nil {
+				fmt.Printf("  delivery: %s\n", printable(inbox.deliveryStatus(m)))
+			}
 		}
 		fmt.Println()
 	}

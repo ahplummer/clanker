@@ -13,7 +13,8 @@ import (
 )
 
 // fileStore keeps each message as a JSON file. The send limit is counted in
-// memory, so run one server per directory.
+// memory, so run one web server per directory. "clanker nostr" can share the
+// directory: it has limits of its own.
 type fileStore struct {
 	dir string
 
@@ -33,12 +34,40 @@ func (s *fileStore) put(m Message) error {
 	if err != nil {
 		return err
 	}
-	// Rename, so a reader never sees half a file.
-	tmp := s.path(m.ID) + ".tmp"
+	return writeFile(s.path(m.ID), data)
+}
+
+// writeFile replaces a file by renaming, so a reader never sees half of it.
+func writeFile(path string, data []byte) error {
+	tmp := path + ".tmp"
 	if err := os.WriteFile(tmp, data, 0o600); err != nil {
 		return err
 	}
-	return os.Rename(tmp, s.path(m.ID))
+	return os.Rename(tmp, path)
+}
+
+func (s *fileStore) deliveryPath(id string) string { return filepath.Join(s.dir, id+".sent") }
+
+// delivery returns the state of the answer to a message from Nostr. It is
+// empty if nothing was tried yet.
+func (s *fileStore) delivery(id string) (Delivery, error) {
+	var d Delivery
+	data, err := os.ReadFile(s.deliveryPath(id))
+	if errors.Is(err, fs.ErrNotExist) {
+		return d, nil
+	}
+	if err != nil {
+		return d, err
+	}
+	return d, json.Unmarshal(data, &d)
+}
+
+func (s *fileStore) putDelivery(id string, d Delivery) error {
+	data, err := json.MarshalIndent(d, "", "  ")
+	if err != nil {
+		return err
+	}
+	return writeFile(s.deliveryPath(id), data)
 }
 
 func (s *fileStore) get(id string) (Message, error) {

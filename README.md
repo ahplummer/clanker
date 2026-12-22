@@ -162,6 +162,8 @@ Messages and the signing key are kept outside the binary, so an update does not 
 | `DATA_DIR` | none | Directory for messages. Without it, `send` refuses messages |
 | `SIGNING_KEY` | none | Private signing key |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | none | Where to send new message alerts. Set both or neither |
+| `NOSTR_KEY` | none | Private key for `clanker nostr`, as 64 hex characters |
+| `NOSTR_RELAYS` | `wss://auth.nostr1.com,wss://nos.lol` | Where `clanker nostr` receives messages |
 
 ## Messages
 
@@ -184,6 +186,69 @@ The server can send a Telegram notice when a message arrives. It says what kind 
 
 If an alert fails, the message is still stored, and the reason is in `journalctl -u clanker`.
 
+## Nostr messages
+
+`clanker nostr` is a second service. It receives encrypted direct messages ([NIP-17](https://github.com/nostr-protocol/nips/blob/master/17.md)) for the server's Nostr key and puts them in the same inbox. `clanker inbox` and `clanker reply` work as above, and the answer goes back as a direct message within about 10 seconds. `clanker inbox` shows whether it was delivered. The [design](docs/nostr-dms.md) explains the choices.
+
+Messages are encrypted on the way, but stored as readable text in `DATA_DIR`. To delete one, remove both `<message_id>.json` and `<message_id>.sent`.
+
+### Set up
+
+1. Put the key and, if you use them, the two `TELEGRAM_` lines from `/etc/clanker.env` in `/etc/clanker-nostr.env`. Create it so that only root can read it:
+
+   ```sh
+   sudo install -m 600 /dev/null /etc/clanker-nostr.env
+   sudo nano /etc/clanker-nostr.env
+   ```
+
+2. Create `/etc/systemd/system/clanker-nostr.service`:
+
+   ```ini
+   [Unit]
+   Description=clanker Nostr messages
+   After=network-online.target
+   Wants=network-online.target
+
+   [Service]
+   User=clanker
+   ExecStart=/usr/local/bin/clanker nostr
+   Environment=DATA_DIR=/var/lib/clanker
+   EnvironmentFile=/etc/clanker-nostr.env
+   StateDirectory=clanker
+   StateDirectoryMode=0700
+   Restart=on-failure
+   RestartSec=10
+   MemoryMax=128M
+   NoNewPrivileges=yes
+   ProtectSystem=strict
+   ProtectHome=yes
+   PrivateTmp=yes
+   # Senders choose the relays that answers go to, so keep it away from private
+   # addresses. 127.0.0.53 is the DNS resolver on Ubuntu.
+   IPAddressDeny=127.0.0.0/8 10.0.0.0/8 100.64.0.0/10 169.254.0.0/16 172.16.0.0/12 192.168.0.0/16 ::1 fc00::/7 fe80::/10
+   IPAddressAllow=127.0.0.53
+
+   [Install]
+   WantedBy=multi-user.target
+   ```
+
+3. Start it. It should log `connected to` for each relay:
+
+   ```sh
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now clanker-nostr
+   journalctl -u clanker-nostr -n 20
+   ```
+
+4. Publish the list of relays where the key accepts messages (kind 10050), with [nak](https://github.com/fiatjaf/nak) and the private key in `NOSTR_SECRET_KEY`. Use the same relays as `NOSTR_RELAYS`. Until this is published, apps should not offer to send it a message.
+
+   ```sh
+   nak event -k 10050 -c "" -t relay=wss://auth.nostr1.com -t relay=wss://nos.lol </dev/null > relays.json
+   nak event --auth wss://auth.nostr1.com wss://nos.lol wss://purplepag.es wss://relay.primal.net < relays.json
+   ```
+
+After an update of the binary, restart both services.
+
 ## Usage stats
 
 The server logs one line of JSON for each event. `journalctl -u clanker -o cat | grep '^{'` shows them:
@@ -192,9 +257,10 @@ The server logs one line of JSON for each event. `journalctl -u clanker -o cat |
 |---|---|---|
 | `call` | Each tool call | `tool`, `ms`, `ok`, `agent` (the User-Agent header) |
 | `message` | Each new message | `kind`, `count` (always 1), `id`, `from`, `text` |
+| `nostr` | From `clanker nostr`, a minute after start, then hourly | `relays` (connected now), `dropped` (over a limit), `ignored` (not valid) |
 | `inbox` | At start, then hourly | `total`, `unanswered` |
 
-Addresses and search words are left out. Message text and sender names are included, so anyone who can read the log can read new messages, and deleting a message from `DATA_DIR` does not remove it from the log.
+Addresses and search words are left out. Message text and sender names are included, so anyone who can read the log can read new messages, and deleting a message from `DATA_DIR` does not remove it from the log. For a Nostr direct message, `kind` is `dm`, and `from` and `text` are placeholders.
 
 To chart these in Grafana and get an alert when they stop, see [monitoring](monitoring/README.md).
 

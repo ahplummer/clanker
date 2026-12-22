@@ -1,5 +1,5 @@
 #!/bin/sh
 # Prints the last 24 hours of clanker events as a JSON list.
 printf '['
-journalctl -u clanker --since "24 hours ago" -o cat --no-pager | { grep "^{" || true; } | paste -sd, -
+journalctl -u clanker -u clanker-nostr --since "24 hours ago" -o cat --no-pager | { grep "^{" || true; } | paste -sd, -
 printf ']\n'

@@ -38,6 +38,7 @@ type Message struct {
 	TokenHash  string    `json:"token_hash"`
 	ReceivedAt time.Time `json:"received_at"`
 	Answer     *Answer   `json:"answer,omitempty"`
+	Nostr      *NostrRef `json:"nostr,omitempty"` // set if it came over Nostr
 }
 
 // Answer is the owner's answer to a message.

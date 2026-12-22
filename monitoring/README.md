@@ -17,7 +17,7 @@ These files are set up for InfluxDB and Grafana running as [Umbrel](https://umbr
 | `setup.sh` | Creates the SSH key and `influx.env` |
 | `dashboard.json` | The Grafana dashboard |
 
-Message text and sender names are stored in Influx, so anyone who can log in to Grafana can read them. `pull_key`, `influx.env` and `known_hosts` are created during setup. Do not commit them.
+The text and sender names of messages sent over MCP are stored in Influx, so anyone who can log in to Grafana can read them. Nostr direct messages show a placeholder instead. `pull_key`, `influx.env` and `known_hosts` are created during setup. Do not commit them.
 
 ## Set up
 
@@ -104,6 +104,20 @@ This fires when clanker, the pull or Influx has stopped. It cannot fire if the m
 3. Fire when the last value is above `7800` seconds (130 minutes).
 4. Create a folder and an evaluation group for the rule, both named `clanker`. Grafana needs them to save it. Evaluate the group every 5 minutes, with a pending period of 5 minutes.
 5. Set the state for both no data and errors to Alerting, and choose the Telegram contact point.
+
+## Alert when Nostr is disconnected
+
+Only needed if you run [Nostr messages](../README.md#nostr-messages). Make a second rule like the one above, with this query:
+
+```flux
+from(bucket: "clanker")
+  |> range(start: -130m)
+  |> filter(fn: (r) => r._measurement == "clanker" and r.event == "nostr" and r._field == "relays")
+  |> last()
+  |> keep(columns: ["_value"])
+```
+
+Fire when the last value is below `1`, and set no data to Alerting. No data means that `clanker nostr` is not running.
 
 ## Problems
 
