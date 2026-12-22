@@ -2,3 +2,6 @@
 .env
 /clanker
 /data/
+/monitoring/influx.env
+/monitoring/known_hosts
+/monitoring/pull_key*

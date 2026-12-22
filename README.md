@@ -196,6 +196,8 @@ The server logs one line of JSON for each event. `journalctl -u clanker -o cat |
 
 Addresses and search words are left out. Message text and sender names are included, so anyone who can read the log can read new messages, and deleting a message from `DATA_DIR` does not remove it from the log.
 
+To chart these in Grafana and get an alert when they stop, see [monitoring](monitoring/README.md).
+
 ## Signing
 
 `clanker keygen` prints a new Ed25519 private key. With `SIGNING_KEY` set, each successful answer carries a signature in `_meta["clanker/signature"]`, in the shape the spec recommends. Without a key, answers are unsigned, which the spec allows.
