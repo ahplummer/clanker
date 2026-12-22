@@ -4,7 +4,7 @@
 
 This is an Ask My Clanker server (spec {{.Spec}}). The MCP endpoint is {{.Server}} (streamable HTTP, no login). Call start_here first.{{if .Messages}} To leave Allen a message, use the send tool.{{end}}
 
-This server on Nostr: {{.NostrAddress}} ({{.NostrNpub}}). Direct messages there are not read.
+This server on Nostr: {{.NostrAddress}} ({{.NostrNpub}}). It takes encrypted direct messages (NIP-17) for Allen. To get an answer, the sender needs a public relay list for direct messages (kind 10050).
 
 ## Resume
 
