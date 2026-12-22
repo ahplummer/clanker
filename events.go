@@ -12,8 +12,8 @@ import (
 
 const maxAgent = 200
 
-// logEvent writes one line of JSON to the log, for usage stats. Leave out
-// anything private: message text, names, addresses and search words.
+// logEvent writes one line of JSON to the log, for the dashboard. Leave out
+// addresses and search words.
 func logEvent(event string, fields map[string]any) {
 	line := map[string]any{"time": time.Now().UTC(), "event": event}
 	for k, v := range fields {
@@ -61,14 +61,16 @@ func logCalls(tools []string) mcp.Middleware {
 	}
 }
 
-// logMessage logs that a message arrived. Senders choose the kind, so one that
-// is not in the list is logged as other.
-func logMessage(kind string) {
+// logMessage logs a new message with its text. Senders choose the kind, so one
+// that is not in the list is logged as other.
+func logMessage(id, kind, from, text string) {
 	if !slices.Contains([]string{"question", "lead", "comment", "correction", "note", "receipt"}, kind) {
 		kind = "other"
 	}
 	// Influx stores kind as a tag and needs at least one number with it.
-	logEvent("message", map[string]any{"kind": kind, "count": 1})
+	logEvent("message", map[string]any{
+		"kind": kind, "count": 1, "id": id, "from": printable(from), "text": printable(text),
+	})
 }
 
 func logInbox(b *Inbox) {

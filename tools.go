@@ -258,7 +258,7 @@ func (s *service) send(in sendInput) (any, error) {
 		return nil, err
 	}
 	log.Printf("message received: %s", id)
-	logMessage(in.Kind)
+	logMessage(id, in.Kind, in.FromName, in.Body)
 	return map[string]any{
 		"message_id": id, "status": "received", "cost": nil, "sender_token": token,
 		"keep": "Save message_id and sender_token. status(message_id) shows the answer to this message; replies(sender_token) shows the answers to all of yours. They do not expire: an answer may take days, so check again later. The expires field is about this response only.",

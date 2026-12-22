@@ -55,8 +55,8 @@ func TestCallsAndMessagesAreLogged(t *testing.T) {
 	stop := captureLog(t)
 	call(t, s, "search", map[string]any{"query": "privateword"})
 	call(t, s, "get_item", map[string]any{"id": "privateword"})
-	call(t, s, "send", map[string]any{"kind": "question", "body": "privateword", "from_name": "privateword"})
-	call(t, s, "send", map[string]any{"kind": "madeupkind", "body": "privateword"})
+	call(t, s, "send", map[string]any{"kind": "question", "body": "Line \"one\"\nline <b>two</b>\x1b", "from_name": "Pat"})
+	call(t, s, "send", map[string]any{"kind": "madeupkind", "body": "Hi."})
 	if _, err := s.CallTool(t.Context(), &mcp.CallToolParams{Name: "madeuptool"}); err == nil {
 		t.Error("an unknown tool did not fail")
 	}
@@ -85,6 +85,12 @@ func TestCallsAndMessagesAreLogged(t *testing.T) {
 		case "message":
 			if e["count"] != 1.0 {
 				t.Errorf("count = %v", e["count"])
+			}
+			if id, _ := e["id"].(string); !messageIDRe.MatchString(id) {
+				t.Errorf("id = %v", e["id"])
+			}
+			if e["kind"] == "question" && (e["from"] != "Pat" || e["text"] != "Line \"one\"\nline <b>two</b>") {
+				t.Errorf("from = %q, text = %q", e["from"], e["text"])
 			}
 			got = append(got, "message "+e["kind"].(string))
 		}

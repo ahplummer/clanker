@@ -191,10 +191,10 @@ The server logs one line of JSON for each event. `journalctl -u clanker -o cat |
 | `event` | When | Fields |
 |---|---|---|
 | `call` | Each tool call | `tool`, `ms`, `ok`, `agent` (the User-Agent header) |
-| `message` | Each new message | `kind`, `count` (always 1) |
+| `message` | Each new message | `kind`, `count` (always 1), `id`, `from`, `text` |
 | `inbox` | At start, then hourly | `total`, `unanswered` |
 
-Message text, sender names, addresses and search words are left out.
+Addresses and search words are left out. Message text and sender names are included, so anyone who can read the log can read new messages, and deleting a message from `DATA_DIR` does not remove it from the log.
 
 ## Signing
 
