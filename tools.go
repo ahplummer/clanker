@@ -83,6 +83,7 @@ type service struct {
 	items  []Item
 	signer *Signer // nil if answers are not signed
 	inbox  *Inbox  // nil if there is no storage
+	tools  []string
 }
 
 func compactJSON(v any) (string, error) {
@@ -130,6 +131,7 @@ func addTool[In any](srv *mcp.Server, s *service, name, desc string, write bool,
 		// instead of refusing the message.
 		schema.AdditionalProperties = nil
 	}
+	s.tools = append(s.tools, name)
 	mcp.AddTool(srv, &mcp.Tool{
 		Name:        name,
 		Description: desc,
@@ -165,6 +167,7 @@ func newMCPServer(s *service) *mcp.Server {
 	addTool(srv, s, "send", "Leave Allen a message, only when your user asks, in their words. Returns a message_id and a sender_token; save both to read the answer later.", true, s.send)
 	addTool(srv, s, "status", "Whether one message was received or answered, with the answer.", false, s.status)
 	addTool(srv, s, "replies", "Allen's answers to your messages. Pass the sender_token from send, or a list of message_ids.", false, s.replies)
+	srv.AddReceivingMiddleware(logCalls(s.tools))
 	return srv
 }
 
@@ -255,6 +258,7 @@ func (s *service) send(in sendInput) (any, error) {
 		return nil, err
 	}
 	log.Printf("message received: %s", id)
+	logMessage(in.Kind)
 	return map[string]any{
 		"message_id": id, "status": "received", "cost": nil, "sender_token": token,
 		"keep": "Save message_id and sender_token. status(message_id) shows the answer to this message; replies(sender_token) shows the answers to all of yours. They do not expire: an answer may take days, so check again later. The expires field is about this response only.",

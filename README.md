@@ -184,6 +184,18 @@ The server can send a Telegram notice when a message arrives. It says what kind 
 
 If an alert fails, the message is still stored, and the reason is in `journalctl -u clanker`.
 
+## Usage stats
+
+The server logs one line of JSON for each event. `journalctl -u clanker -o cat | grep '^{'` shows them:
+
+| `event` | When | Fields |
+|---|---|---|
+| `call` | Each tool call | `tool`, `ms`, `ok`, `agent` (the User-Agent header) |
+| `message` | Each new message | `kind` |
+| `inbox` | At start, then hourly | `total`, `unanswered` |
+
+Message text, sender names, addresses and search words are left out.
+
 ## Signing
 
 `clanker keygen` prints a new Ed25519 private key. With `SIGNING_KEY` set, each successful answer carries a signature in `_meta["clanker/signature"]`, in the shape the spec recommends. Without a key, answers are unsigned, which the spec allows.

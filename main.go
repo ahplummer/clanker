@@ -136,6 +136,9 @@ func serve() error {
 	if err != nil {
 		return err
 	}
+	if inbox != nil {
+		go logInboxHourly(inbox)
+	}
 	port := cmp.Or(os.Getenv("PORT"), "8080")
 	srv := &http.Server{
 		Addr:              ":" + port,
