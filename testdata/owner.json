@@ -1,0 +1,20 @@
+{
+  "id": "sam",
+  "name": "Sam Doe",
+  "short_name": "Sam",
+  "tagline": "a baker in Springfield",
+  "about": "Sam Doe bakes bread and writes software for bakeries.",
+  "base_url": "https://sam.example",
+  "website": "https://doe.example",
+  "resume_url": "https://doe.example/resume.pdf",
+  "resume_date": "2026-01-02",
+  "channels": [
+    {"name": "Website", "url": "https://doe.example"}
+  ],
+  "example_topic": "rye",
+  "starters": ["What does Sam bake?"],
+  "nostr": {
+    "address": "bot@doe.example",
+    "npub": "npub180cvv07tjdrrgpa0j7j7tmnyl2yr6yr7l8j4s3evf6u64th6gkwsyjh6w6"
+  }
+}

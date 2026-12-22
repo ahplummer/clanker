@@ -18,15 +18,15 @@ func TestHTTPRoutes(t *testing.T) {
 		status int
 		want   string
 	}{
-		{"/", 200, testBase + "/allen"},
-		{"/allen", 200, "For agents"},
-		{"/llms.txt", 200, testBase + "/repos/gostafson"},
-		{"/resume.md", 200, "73 Prime, LLC"},
-		{"/repos.json", 200, `"name": "gostafson"`},
-		{"/repos/gostafson", 200, "## README"},
-		{"/.well-known/mcp.json", 200, testBase + "/allen"},
+		{"/", 200, testBase + "/sam"},
+		{"/sam", 200, "For agents"},
+		{"/llms.txt", 200, testBase + "/repos/ProofTimer"},
+		{"/resume.md", 200, "Doe Bread"},
+		{"/repos.json", 200, `"name": "ProofTimer"`},
+		{"/repos/ProofTimer", 200, "## README"},
+		{"/.well-known/mcp.json", 200, testBase + "/sam"},
 		{"/.well-known/key", 200, signer.kid},
-		{"/allen/.well-known/key", 200, signer.kid},
+		{"/sam/.well-known/key", 200, signer.kid},
 		{"/repos/nope", 404, ""},
 		{"/nope", 404, ""},
 	} {

@@ -8,8 +8,8 @@ import (
 	"testing"
 )
 
-// nostrHex is the key for "clanker" in https://ahplummer.com/.well-known/nostr.json.
-const nostrHex = "c74636643db7f534e6cbe3dd5d195aa529076b98830e1785fc5dd4842e68197d"
+// nostrHex is the key for the npub in testdata/owner.json.
+const nostrHex = "3bf0c63fcb93463407af97a5e5ee64fa883d107ef9e558472c4eb9aaaefa459d"
 
 // decodeNpub returns the key in an npub as hex, or "" if it is not valid bech32.
 func decodeNpub(s string) string {

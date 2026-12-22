@@ -2,23 +2,53 @@ package main
 
 import (
 	"io"
+	"log"
+	"os"
 	"regexp"
 	"strings"
 	"testing"
 )
 
-// With another owner and other content, nothing of the first owner may be left.
-func TestNothingPersonalOutsideTheContent(t *testing.T) {
-	oldOwner, oldResume, oldRepos := owner, resumeMD, reposJSON
-	t.Cleanup(func() { owner, resumeMD, reposJSON = oldOwner, oldResume, oldRepos })
-	var err error
-	owner, err = parseOwnerFile([]byte(`{"id": "sam", "name": "Sam Doe", "short_name": "Sam", "tagline": "a baker",
-		"about": "Sam bakes.", "base_url": "https://sam.example", "website": "https://doe.example", "resume_url": "https://doe.example/cv",
-		"resume_date": "2026-01-02", "example_topic": "rye", "starters": ["What does Sam bake?"]}`))
-	if err != nil {
-		t.Fatal(err)
+// The tests use a made-up owner, so that they pass whatever is in content.
+// contentErr is what checkContent said about the real one.
+var contentErr error
+
+func TestMain(m *testing.M) {
+	contentErr = checkContent()
+	var data [3][]byte
+	for i, name := range []string{"owner.json", "resume.md", "repos.json"} {
+		var err error
+		if data[i], err = os.ReadFile("testdata/" + name); err != nil {
+			log.Fatal(err)
+		}
 	}
-	resumeMD, reposJSON = "# Sam Doe", []byte(`[]`)
+	if owner, ownerErr = parseOwnerFile(data[0]); ownerErr != nil {
+		log.Fatal("testdata: ", ownerErr)
+	}
+	resumeMD, reposJSON = string(data[1]), data[2]
+	os.Exit(m.Run())
+}
+
+func TestContentIsComplete(t *testing.T) {
+	if contentErr != nil {
+		t.Fatal(contentErr)
+	}
+	old := resumeMD
+	t.Cleanup(func() { resumeMD = old })
+	for _, resume := range []string{" \n", "# REPLACE-ME"} {
+		resumeMD = resume
+		if err := checkContent(); err == nil || !strings.Contains(err.Error(), "resume.md") {
+			t.Errorf("resume %q: error %v", resume, err)
+		}
+	}
+}
+
+// Without a Nostr identity nothing may mention Nostr, and nothing of the
+// author's own details may be left in the code.
+func TestNothingPersonalOutsideTheContent(t *testing.T) {
+	old := owner
+	t.Cleanup(func() { owner = old })
+	owner.Nostr, owner.Channels = NostrIdentity{}, nil
 
 	signer, err := newSigner(generateSeed())
 	if err != nil {
@@ -29,7 +59,7 @@ func TestNothingPersonalOutsideTheContent(t *testing.T) {
 		t.Fatal(err)
 	}
 	ts := newTestServer(t, signer, inbox)
-	personal := regexp.MustCompile(`(?i)allen|plummer|73.?prime|wendy|oklahoma|terraform|nostr|npub|null`) // Sam has no Nostr identity
+	personal := regexp.MustCompile(`(?i)allen|plummer|73.?prime|wendy|oklahoma|terraform|nostr|npub|null`)
 	check := func(name, text string) {
 		if found := personal.FindString(text); found != "" {
 			t.Errorf("%s still has %q", name, found)
@@ -64,31 +94,21 @@ func TestNothingPersonalOutsideTheContent(t *testing.T) {
 	}
 }
 
-func TestContentIsComplete(t *testing.T) {
-	if err := checkContent(); err != nil {
+func TestOwnerFileMistakes(t *testing.T) {
+	data, err := os.ReadFile("testdata/owner.json")
+	if err != nil {
 		t.Fatal(err)
 	}
-	old := resumeMD
-	t.Cleanup(func() { resumeMD = old })
-	for _, resume := range []string{" \n", "# REPLACE-ME"} {
-		resumeMD = resume
-		if err := checkContent(); err == nil || !strings.Contains(err.Error(), "resume.md") {
-			t.Errorf("resume %q: error %v", resume, err)
-		}
-	}
-}
-
-func TestOwnerFileMistakes(t *testing.T) {
-	good := string(ownerJSON)
+	good := string(data)
 	for _, tc := range []struct{ old, new, want string }{
 		{`"tagline"`, `"tagilne"`, "tagilne"},
-		{`"2026-12-21"`, `"December"`, "resume_date must look like"},
-		{`"id": "allen"`, `"id": "Allen P"`, "id can only have"},
-		{`"id": "allen"`, `"id": ""`, "id is missing"},
-		{`"short_name": "Allen"`, `"short_name": "REPLACE-ME"`, "placeholder"},
-		{`"website": "https://ahplummer.com"`, `"website": "ahplummer.com"`, "website must be a full address"},
-		{`"url": "https://gitlab.com/73prime"`, `"url": ""`, "channel 3 needs"},
-		{`"clanker@ahplummer.com"`, `"clanker"`, "nostr.address must look like"},
+		{`"2026-01-02"`, `"December"`, "resume_date must look like"},
+		{`"id": "sam"`, `"id": "Sam Doe"`, "id can only have"},
+		{`"id": "sam"`, `"id": ""`, "id is missing"},
+		{`"short_name": "Sam"`, `"short_name": "REPLACE-ME"`, "line 4 is still a placeholder"},
+		{`"website": "https://doe.example"`, `"website": "doe.example"`, "website must be a full address"},
+		{`"url": "https://doe.example"`, `"url": ""`, "channel 1 needs"},
+		{`"bot@doe.example"`, `"bot"`, "nostr.address must look like"},
 		{owner.Nostr.Npub, "npub1wrong", "nostr.npub is not"},
 		{owner.Nostr.Npub, "", "nostr.npub is not"},
 	} {
@@ -100,8 +120,37 @@ func TestOwnerFileMistakes(t *testing.T) {
 			t.Errorf("%s: error %v, want %q", tc.new, err, tc.want)
 		}
 	}
-	_, err := parseOwnerFile([]byte(`{}`))
+	_, err = parseOwnerFile([]byte(`{}`))
 	if err == nil || strings.Count(err.Error(), "is missing") != 10 {
 		t.Errorf("an empty file should list every missing field: %v", err)
+	}
+}
+
+// Someone who copies the example must be told about everything left to fill in.
+func TestExampleHasToBeFilledIn(t *testing.T) {
+	data, err := os.ReadFile("example/owner.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = parseOwnerFile(data)
+	if err == nil {
+		t.Fatal("the example was accepted as it is")
+	}
+	if got, want := strings.Count(err.Error(), "still a placeholder"), strings.Count(string(data), "REPLACE-ME"); got != want {
+		t.Errorf("%d placeholders reported, want %d: %v", got, want, err)
+	}
+	if strings.Contains(err.Error(), "must") || strings.Contains(err.Error(), "missing") {
+		t.Errorf("the example has other problems: %v", err)
+	}
+	resume, err := os.ReadFile("example/resume.md")
+	if err != nil || !placeholders.Match(resume) {
+		t.Errorf("example/resume.md needs a placeholder: %v", err)
+	}
+	repos, err := os.ReadFile("example/repos.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := loadRepos(repos); err != nil {
+		t.Error(err)
 	}
 }

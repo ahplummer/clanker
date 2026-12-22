@@ -1,0 +1,20 @@
+{
+  "id": "REPLACE-ME",
+  "name": "REPLACE-ME",
+  "short_name": "REPLACE-ME",
+  "tagline": "REPLACE-ME",
+  "about": "REPLACE-ME",
+  "base_url": "https://REPLACE-ME",
+  "website": "https://REPLACE-ME",
+  "github_user": "REPLACE-ME",
+  "resume_url": "https://REPLACE-ME",
+  "resume_date": "REPLACE-ME",
+  "channels": [
+    {"name": "Website", "url": "https://REPLACE-ME"},
+    {"name": "GitHub", "url": "https://github.com/REPLACE-ME"}
+  ],
+  "example_topic": "REPLACE-ME",
+  "starters": [
+    "REPLACE-ME"
+  ]
+}

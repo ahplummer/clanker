@@ -67,8 +67,10 @@ func parseOwnerFile(data []byte) (Owner, error) {
 		return o, fmt.Errorf("content/owner.json: %w", err)
 	}
 	problems := o.problems()
-	if p := placeholders.Find(data); p != nil {
-		problems = append(problems, fmt.Sprintf("%q is still a placeholder", p))
+	for i, line := range strings.Split(string(data), "\n") {
+		if placeholders.MatchString(line) {
+			problems = append(problems, fmt.Sprintf("line %d is still a placeholder: %s", i+1, strings.TrimSpace(line)))
+		}
 	}
 	if len(problems) > 0 {
 		return o, errors.New("content/owner.json needs changes:\n  " + strings.Join(problems, "\n  "))
@@ -88,8 +90,12 @@ func checkContent() error {
 	if p := placeholders.FindString(resumeMD); p != "" {
 		return fmt.Errorf("content/resume.md: %q is still a placeholder", p)
 	}
-	return nil
+	_, err := loadRepos(reposJSON)
+	return err
 }
+
+// filled reports whether s is worth checking: not empty, and not a placeholder.
+func filled(s string) bool { return s != "" && !placeholders.MatchString(s) }
 
 func (o Owner) problems() []string {
 	var out []string
@@ -102,10 +108,10 @@ func (o Owner) problems() []string {
 			out = append(out, f.name+" is missing")
 		}
 	}
-	if o.ID != "" && !ownerID.MatchString(o.ID) {
+	if filled(o.ID) && !ownerID.MatchString(o.ID) {
 		out = append(out, fmt.Sprintf("id can only have lowercase letters, digits and single hyphens, not %q", o.ID))
 	}
-	if _, err := time.Parse(time.DateOnly, o.ResumeDate); err != nil && o.ResumeDate != "" {
+	if _, err := time.Parse(time.DateOnly, o.ResumeDate); err != nil && filled(o.ResumeDate) {
 		out = append(out, fmt.Sprintf("resume_date must look like 2026-12-31, not %q", o.ResumeDate))
 	}
 	links := []Channel{{"base_url", o.BaseURL}, {"website", o.Website}, {"resume_url", o.ResumeURL}}
@@ -116,7 +122,7 @@ func (o Owner) problems() []string {
 		links = append(links, Channel{"the url of channel " + strconv.Itoa(i+1), c.URL})
 	}
 	for _, l := range links {
-		if u, err := url.Parse(l.URL); l.URL != "" && (err != nil || u.Host == "" || u.Scheme != "https" && u.Scheme != "http") {
+		if u, err := url.Parse(l.URL); filled(l.URL) && (err != nil || u.Host == "" || u.Scheme != "https" && u.Scheme != "http") {
 			out = append(out, fmt.Sprintf("%s must be a full address such as https://example.com, not %q", l.Name, l.URL))
 		}
 	}

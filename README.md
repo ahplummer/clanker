@@ -2,6 +2,8 @@
 
 An agent-readable resume. It serves Allen Plummer's work history and public GitHub repos to AI agents, and takes messages from them, as an extension of [ahplummer.com](https://ahplummer.com).
 
+**Want one for yourself?** Copy this repo, fill in one file, and add your resume: see [Make your own](#make-your-own).
+
 It follows the [Ask My Clanker](https://askmyclanker.com/spec/) spec (`askmyclanker/0.1`). It is one Go binary with its content embedded. It does not call an LLM: the visiting agent brings its own model, and this server supplies the facts.
 
 ## Endpoints
@@ -284,23 +286,37 @@ To chart these in Grafana and get an alert when they stop, see [monitoring](moni
 
 ## Make your own
 
-Allen's details are written into the code and content; there is no config file for them. In your copy, change these:
+You need Go 1.25 or newer. To put it online, you also need a small Linux server and a domain.
 
-| Where | What to change |
-|---|---|
-| `content/resume.md` | Your resume. Leave out anything you do not want agents to repeat |
-| `content/repos.json` | Run `scripts/sync-repos.sh <your-github-user>` to replace it |
-| `content/index.html`, `content/llms.txt` | Name, website, and wording |
-| `tools.go` | `ownerAbout`, `licence` (your terms of use), `instructions`, and the server name, tool descriptions, and links and text in `startHere` |
-| `items.go` | `resumeDate`, the resume link, and the titles and descriptions |
-| `server.go` | `endpoint` (the `/allen` path), `nostrAddress` and `nostrNpub` (this server's Nostr identity), and the name and description in the discovery document |
-| `main.go` | The default `BASE_URL`, or set the variable |
-| `server_test.go`, `spec_test.go`, `nostr_test.go` | The path, names, repos, and Nostr key the tests look for |
+1. Make your own copy of this repo, and replace Allen's content with the example:
 
-To find anything left over:
+   ```sh
+   cp example/* content/
+   ```
 
-```sh
-grep -rniE 'allen|plummer|73.?prime' . --exclude-dir=.git
-```
+2. Fill in `content/owner.json`:
 
-Make your own signing key with `clanker keygen`, and use your domain in the [Deploy](#deploy) steps. To be listed with other servers, see [askmyclanker.com](https://askmyclanker.com).
+   | Field | What to put there |
+   |---|---|
+   | `id` | A short name in lowercase, such as `sam`. It is also the path of your server: `https://clanker.example.com/sam` |
+   | `name`, `short_name` | Your full name, and what to call you in a sentence |
+   | `tagline` | A few words that fit after your name: "a baker in Springfield" |
+   | `about` | One or two sentences about you |
+   | `base_url` | The address of this server, without the path: `https://clanker.example.com` |
+   | `website`, `resume_url` | Your site, and a link to your resume for people |
+   | `resume_date` | When the resume last changed: `2026-12-31` |
+   | `github_user` | Your GitHub name, for `scripts/sync-repos.sh` |
+   | `channels` | Other places to find you. Can be left out |
+   | `example_topic` | Something you know well. It completes "What has Sam built with ...?" |
+   | `starters` | One or more questions to suggest to visitors |
+   | `nostr` | The server's own Nostr identity, as `{"address": "name@example.com", "npub": "npub1..."}`. Leave it out if you have none |
+
+3. Write your resume in `content/resume.md`. Leave out anything you do not want agents to repeat.
+4. Run `scripts/sync-repos.sh` to add your public GitHub repos. It needs `gh` and `jq`. Without it, the server lists no repos.
+5. Run `go test ./...`. It lists anything that is still missing.
+6. [Run it locally](#run-locally), with your `id` in place of `allen`.
+7. Follow the [Deploy](#deploy) steps, with your domain in place of `clanker.ahplummer.com`. Make your own signing key. Telegram and Nostr are optional.
+
+Answers carry terms of use: `licence` in `tools.go`. Change it if you do not want visitors to quote and share your content. This README, `docs/` and `monitoring/` describe Allen's server; they are not part of what the server publishes.
+
+To be listed with other servers, see [askmyclanker.com](https://askmyclanker.com).
