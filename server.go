@@ -15,6 +15,13 @@ import (
 // endpoint is the path of the MCP server.
 const endpoint = "/allen"
 
+// The server's own Nostr identity, not Allen's personal one. The address is
+// verified by https://ahplummer.com/.well-known/nostr.json.
+const (
+	nostrAddress = "clanker@ahplummer.com"
+	nostrNpub    = "npub1carrvepakl6nfektu0w46x26555sw6ucsv8p0p0uth2ggtngr97snf9jfq"
+)
+
 var (
 	//go:embed content/resume.md
 	resumeMD string
@@ -52,9 +59,10 @@ func newHandler(baseURL string, signer *Signer, inbox *Inbox) (http.Handler, err
 	server := baseURL + endpoint
 	page := struct {
 		BaseURL, Server, Spec, About string
+		NostrAddress, NostrNpub      string
 		Signed, Messages             bool
 		Repos                        []RepoSummary
-	}{baseURL, server, spec, ownerAbout, signer != nil, inbox != nil, summaries}
+	}{baseURL, server, spec, ownerAbout, nostrAddress, nostrNpub, signer != nil, inbox != nil, summaries}
 
 	var index, llms bytes.Buffer
 	indexTmpl, err := htmltemplate.New("index").Parse(indexHTML)
@@ -113,6 +121,7 @@ func newHandler(baseURL string, signer *Signer, inbox *Inbox) (http.Handler, err
 		"name":        "Allen's Clanker",
 		"description": "Allen Plummer's personal MCP server: resume, open source repos, and a way to leave a message.",
 		"servers":     []any{entry},
+		"nostr":       map[string]string{"address": nostrAddress, "npub": nostrNpub},
 	})
 	if err != nil {
 		return nil, err

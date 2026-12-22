@@ -213,9 +213,9 @@ Allen's details are written into the code and content; there is no config file f
 | `content/index.html`, `content/llms.txt` | Name, website, and wording |
 | `tools.go` | `ownerAbout`, `licence` (your terms of use), `instructions`, and the server name, tool descriptions, and links and text in `startHere` |
 | `items.go` | `resumeDate`, the resume link, and the titles and descriptions |
-| `server.go` | `endpoint` (the `/allen` path), and the name and description in the discovery document |
+| `server.go` | `endpoint` (the `/allen` path), `nostrAddress` and `nostrNpub` (this server's Nostr identity), and the name and description in the discovery document |
 | `main.go` | The default `BASE_URL`, or set the variable |
-| `server_test.go`, `spec_test.go` | The path, names, and repos the tests look for |
+| `server_test.go`, `spec_test.go`, `nostr_test.go` | The path, names, repos, and Nostr key the tests look for |
 
 To find anything left over:
 

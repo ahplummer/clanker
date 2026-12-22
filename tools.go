@@ -182,6 +182,7 @@ func (s *service) startHere() any {
 				{"name": "GitLab", "url": "https://gitlab.com/73prime"},
 				{"name": "LinkedIn", "url": "https://linkedin.com/in/aplummer"},
 				{"name": "73 Prime (consultancy)", "url": "https://73prime.io"},
+				{"name": "Nostr (this server, " + nostrAddress + "; direct messages are not read)", "url": "nostr:" + nostrNpub},
 			},
 		},
 		"what_is_here":  buildCollections(s.items),
