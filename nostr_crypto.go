@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"fiatjaf.com/nostr"
 	"fiatjaf.com/nostr/nip44"
@@ -142,25 +143,22 @@ func openWrap(sk nostr.SecretKey, wrap nostr.Event) (rumor nostr.Event, err erro
 	return rumor, nil
 }
 
-// wrapAnswer encrypts the answer to m. The inner event depends only on the
-// message and the answer, so an app can hide a copy that is sent twice.
-func wrapAnswer(sk nostr.SecretKey, m Message) (nostr.Event, error) {
-	to, err := nostr.PubKeyFromHex(m.Nostr.PubKey)
-	if err != nil {
-		return nostr.Event{}, err
-	}
-	rumor := nostr.Event{
+// wrapDM encrypts a direct message. The inner event, or rumor, depends only on
+// the arguments, so an app can hide a copy that is sent twice.
+func wrapDM(sk nostr.SecretKey, to nostr.PubKey, text string, at time.Time, tags nostr.Tags) (rumor, wrap nostr.Event, err error) {
+	rumor = nostr.Event{
 		PubKey:    sk.Public(),
-		CreatedAt: nostr.Timestamp(m.Answer.AnsweredAt.Unix()),
+		CreatedAt: nostr.Timestamp(at.Unix()),
 		Kind:      nostr.KindDirectMessage,
-		Tags:      nostr.Tags{{"p", to.Hex()}, {"e", m.Nostr.EventID}},
-		Content:   m.Answer.Text,
+		Tags:      append(nostr.Tags{{"p", to.Hex()}}, tags...),
+		Content:   text,
 	}
 	rumor.SetID()
-	return nip59.GiftWrap(rumor, to,
+	wrap, err = nip59.GiftWrap(rumor, to,
 		func(text string) (string, error) { return nostrEncrypt(sk, to, text) },
 		func(e *nostr.Event) error { return e.Sign(sk) },
 		nil)
+	return rumor, wrap, err
 }
 
 // dmID is the message id for a Nostr event. The same event always gets the

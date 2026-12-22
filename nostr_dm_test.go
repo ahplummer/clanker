@@ -236,8 +236,8 @@ func TestDirectMessageRoundTrip(t *testing.T) {
 			t.Fatal(err)
 		}
 		now := time.Now()
-		b.sendAnswers(ctx, now)
-		b.sendAnswers(ctx, now) // must not send it twice
+		b.sendDue(ctx, now)
+		b.sendDue(ctx, now) // must not send it twice
 		var toPat []nostr.Event
 		for _, e := range relay.stored(nostr.KindGiftWrap) {
 			if e.Tags.ContainsAny("p", []string{pat.Public().Hex()}) {
@@ -259,7 +259,7 @@ func TestDirectMessageRoundTrip(t *testing.T) {
 		if err := b.inbox.reply(m.ID, "Yes, from the 9th."); err != nil {
 			t.Fatal(err)
 		}
-		b.sendAnswers(ctx, now)
+		b.sendDue(ctx, now)
 		if n := len(relay.stored(nostr.KindGiftWrap)); n != 3 { // the message and two answers
 			t.Errorf("%d gift wraps after a second answer, want 3", n)
 		}
@@ -458,15 +458,15 @@ func TestUndeliverableAnswerIsRetriedThenReported(t *testing.T) {
 	if got := status(); got != "waiting" {
 		t.Errorf("before the first try: %q", got)
 	}
-	b.sendAnswers(t.Context(), now)
-	if got := status(); !strings.HasPrefix(got, "waiting: the sender has not published") {
+	b.sendDue(t.Context(), now)
+	if got := status(); !strings.HasPrefix(got, "waiting: no relay list") {
 		t.Errorf("after the first try: %q", got)
 	}
-	b.sendAnswers(t.Context(), now.Add(time.Second))
-	if d, _ := b.inbox.store.delivery(id); d.Tries != 1 {
+	b.sendDue(t.Context(), now.Add(time.Second))
+	if d, _ := b.inbox.store.delivery(id, answerFile); d.Tries != 1 {
 		t.Errorf("%d tries, want 1: it did not wait", d.Tries)
 	}
-	b.sendAnswers(t.Context(), now.Add(answerRetryFor))
+	b.sendDue(t.Context(), now.Add(retryFor))
 	if got := status(); !strings.HasPrefix(got, "not delivered: ") {
 		t.Errorf("after a day: %q", got)
 	}

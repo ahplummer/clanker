@@ -1,12 +1,12 @@
 # Design: Nostr messages for clanker
 
-Status: phase 1 is built, 2026-12-22. Phase 2 is not started.
+Status: phases 1 and 2 are built, 2026-12-22.
 
 ## Goal
 
 Anyone on Nostr can send `clanker@ahplummer.com` an encrypted direct message. It arrives in `clanker inbox` with the messages from MCP, and `clanker reply` sends the answer back as an encrypted direct message.
 
-A later phase lets Allen read and answer all clanker messages from [White Noise](https://www.whitenoise.chat).
+Phase 2 lets Allen read and answer these messages from a Nostr app. Messages that came over MCP are answered in Telegram instead.
 
 Not included: group chats, files, reactions, the older NIP-04 direct messages, and automatic answers. Clanker still does not call an LLM.
 
@@ -20,7 +20,7 @@ Not included: group chats, files, reactions, the older NIP-04 direct messages, a
 | Storage | The same `DATA_DIR` as the web server |
 | Library | `fiatjaf.com/nostr`, pinned to one commit |
 | Message text in logs and Influx | No, a placeholder |
-| White Noise | Phase 2, a private chat for Allen only, with its own key |
+| Answering from a phone | Phase 2: direct messages for Nostr, Telegram for MCP |
 
 ## Phase 1: direct messages
 
@@ -74,7 +74,7 @@ White Noise invitations also arrive as gift wraps. Step 3 ignores them.
 
 1. Looks up the sender's kind 10050 list on `purplepag.es`, `relay.primal.net` and clanker's own relays, and uses at most three `wss://` relays from it.
 2. Wraps the answer, as a reply to the original message, and publishes it.
-3. Records the result in a separate file, `<id>.sent`. The process never writes to the message file after creating it, so it cannot overwrite an answer that `clanker reply` is saving.
+3. Records the result in a separate file, `<id>.sent`. That way, recording a result cannot overwrite an answer that `clanker reply` is saving.
 
 If no relay accepts the answer, it retries with growing delays for 24 hours. If the sender has no relay list, NIP-17 says not to send, so it keeps checking for the same 24 hours and then gives up. `clanker inbox` shows `sent`, `waiting`, or `not delivered` with the reason.
 
@@ -96,7 +96,7 @@ Messages over a limit are dropped and counted in the log. The sender is not told
 
 ### Alerts, logs and dashboard
 
-- **Telegram:** the existing alert is reused. It gives the kind and id only.
+- **Telegram:** the alert says that there is a Nostr message and gives its id. No text and no sender, unlike for MCP messages.
 - **Log:** a `message` event with `kind: "dm"`, `count` and `id`. A fixed placeholder takes the place of the text and sender, so the message still shows up in Grafana. MCP messages are still logged with both.
 - **New hourly event:** `nostr`, with the number of connected relays, and messages dropped (over a limit) and ignored (not valid) in the last hour.
 - **Changes needed:** `clanker-export` reads only the `clanker` unit today, so it must also read `clanker-nostr`. The dashboard needs a panel for connected relays. The alert for stopped data watches the web server's `inbox` event, so the Nostr process needs a second alert.
@@ -147,43 +147,48 @@ Use its event, encryption, gift wrap and relay code, but not its ready-made mess
 
 To undo it, publish an empty relay list and stop the unit. The web server is not affected.
 
-## Phase 2: White Noise
+## Phase 2: answers from a phone
 
-White Noise uses [Marmot](https://github.com/marmot-protocol/marmot), which runs MLS group encryption over Nostr relays. It is a different protocol from NIP-17, so phase 1 does not make clanker reachable from White Noise. Both use Nostr keys.
+| Message came over | Full text and answers | Telegram |
+|---|---|---|
+| MCP | Telegram | The message itself; answer by replying to it |
+| Nostr | Allen's Nostr app | Only that there is one |
 
-### What it would do
+Telegram has reliable notifications and says exactly which message a reply is for, but it can read what a bot sends. That is acceptable for MCP messages, which are not end-to-end encrypted anyway. Nostr senders chose encryption, so their messages stay out of it. The web server handles Telegram, because Telegram allows one reader per bot. The [README](../README.md#alerts) describes it. The rest of this section is about Nostr.
 
-A private two-person chat between Allen and a clanker bot:
+Allen's `npub` is set as `NOSTR_OWNER`. The Nostr process sends each new Nostr message to it as a direct message, with the sender and text, and takes the answers. This needs no new service, key or library.
 
-- Each new message, from MCP or Nostr, is posted to the chat with its sender and text. This is more useful than the Telegram alert, which leaves both out because Telegram bots are not end-to-end encrypted.
-- Allen answers by replying to that post in White Noise. The bot saves it as `clanker reply` would, and it goes back by the route it came.
-- The bot obeys only Allen's `npub`, in that one chat. It accepts replies to its own posts and nothing else, and it runs no commands.
+### Forwarding
 
-### How
+- A message is forwarded if it has no answer and is at most seven days old. Allen's own messages are not.
+- Each starts with a code: the first four characters of the message id, such as `#fyq6`.
+- The state is kept in `<id>.fwd`, with the same retries as for answers. The inner event is the same on every try, so an app can hide a duplicate.
+- The Telegram alert stays, because Nostr apps can be slow to show direct messages.
 
-No maintained Go library for Marmot turned up. The project's Rust tools are current: `wn`, a command-line app with JSON output, and `wnd`, its background service. Clanker would run `wn` to post and to read replies. `wn` can send with a token that makes a repeated send safe.
+### Answering
 
-- **Separate key.** `wn` publishes its own relay lists for the account it uses, which could replace the list from phase 1. A separate bot key avoids that, and keeps clanker's public key out of a second program.
-- **State.** The encryption state must be kept on disk and cannot be rebuilt from the key alone. Losing it means starting a new chat. Messages stay safe in `DATA_DIR`.
-- **Install.** The latest `wn` release (0.24.0) has no ready-made program to download, so it must be built from source with Rust.
+A direct message from Allen's key is an answer, and is not stored as a message. Clanker finds the message it answers from the code at the start or, without one, from the event that Allen's app says it replies to. If that does not give exactly one message, it sends nothing and says so. A guess could send a private answer to the wrong person.
 
-### Check first
+- The seal signature proves that Allen wrote it. Messages from Allen have no hourly limit.
+- The time Allen wrote an answer is saved with it. If several arrive out of order after an outage, the newest wins.
+- Clanker confirms each answer, and says if one could not be delivered. These notices are held in memory, so a restart can lose one, but not the answer.
+- Saving an answer rewrites the message file. If Allen answers the same message with `clanker reply` in the same instant, one of the two answers is lost.
 
-Before building this, run `wn` on the Mac with a test key and confirm that a chat with White Noise on Allen's phone works in both directions. Then measure its memory use, to decide between the Lightsail server and the home machine.
+Not known yet: which tag 0xchat uses for replies. Clanker accepts `e` tags, with or without a `reply` marker, and `q` tags. The code works in any app.
 
-### Available now
+### Why not White Noise
 
-[Marmot Agents](https://github.com/marmot-protocol/marmot-agents) connects Claude Code on a Mac to White Noise. Allen could ask it to read the inbox and save a reply over SSH, with no change to clanker. The drawbacks: the Mac must be awake, the model provider sees the messages, and text from strangers reaches an agent that has shell access. The current versions are release candidates and are not signed. It is fine for a trial, but not recommended as the regular way to read messages from strangers.
+White Noise was the first plan. It uses [Marmot](https://github.com/marmot-protocol/marmot), a group encryption protocol over Nostr that protects past messages better if a key leaks. No maintained Go library turned up, so it would need a Rust program built from source, a second key, encryption state that cannot be rebuilt if it is lost, and another service. That is too much for a chat with one person. It could make sense later for a group that handles messages together.
 
 ## Decisions
 
 Made by Allen on 2026-12-22:
 
-1. Phase 1 comes before White Noise.
+1. Phase 1 comes first. Phase 2 uses direct messages instead of White Noise.
 2. Relays: `auth.nostr1.com` and `nos.lol`.
 3. Both services share the `clanker` user.
 4. Nostr message text stays out of the logs, with a placeholder to show that a message exists.
 
 ## Sources
 
-[NIP-17](https://github.com/nostr-protocol/nips/blob/master/17.md), [NIP-42](https://github.com/nostr-protocol/nips/blob/master/42.md), [NIP-44](https://github.com/nostr-protocol/nips/blob/master/44.md), [NIP-59](https://github.com/nostr-protocol/nips/blob/master/59.md), [go-nostr](https://github.com/nbd-wtf/go-nostr), [MDK and `wn`](https://github.com/marmot-protocol/mdk), [Marmot](https://github.com/marmot-protocol/marmot). Library and relay behavior was checked on 2026-12-22.
+[NIP-17](https://github.com/nostr-protocol/nips/blob/master/17.md), [NIP-42](https://github.com/nostr-protocol/nips/blob/master/42.md), [NIP-44](https://github.com/nostr-protocol/nips/blob/master/44.md), [NIP-59](https://github.com/nostr-protocol/nips/blob/master/59.md), [go-nostr](https://github.com/nbd-wtf/go-nostr), [Marmot](https://github.com/marmot-protocol/marmot). Library and relay behavior was checked on 2026-12-22.

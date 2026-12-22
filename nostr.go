@@ -36,7 +36,7 @@ const (
 	maxDMsPerHour       = 30
 	maxDMsPerSenderHour = 5
 	maxDMRelays         = 3
-	answerRetryFor      = 24 * time.Hour
+	retryFor            = 24 * time.Hour
 
 	// dmPlaceholder stands in for the text of a direct message in the log.
 	dmPlaceholder = "(encrypted DM: read it with clanker inbox)"
@@ -61,6 +61,8 @@ type nostrBot struct {
 	client  *http.Client
 	// allowed reports whether an answer may go to a relay the sender chose.
 	allowed func(url string) bool
+	// owner, if set, gets the direct messages and can answer them with one.
+	owner nostr.PubKey
 
 	connected atomic.Int64
 	dropped   atomic.Int64 // over a limit
@@ -68,6 +70,9 @@ type nostrBot struct {
 
 	mu     sync.Mutex // one message at a time
 	recent []dmSent
+
+	noticeMu sync.Mutex
+	notices  []notice
 }
 
 type dmSent struct {
@@ -107,6 +112,15 @@ func runNostr() error {
 		b.relays = append(b.relays, r)
 	}
 	b.lookups = slices.Concat(nostrLookupRelays, b.relays)
+	if s := strings.TrimSpace(os.Getenv("NOSTR_OWNER")); s != "" {
+		if b.owner, err = parseOwner(s); err != nil {
+			return err
+		}
+		if b.owner == sk.Public() {
+			return errors.New("NOSTR_OWNER must be your own key, not the server's")
+		}
+		log.Printf("nostr: forwarding direct messages to %s", nip19.EncodeNpub(b.owner))
+	}
 
 	npub := nip19.EncodeNpub(sk.Public())
 	log.Printf("nostr: receiving messages to %s on %s", npub, strings.Join(b.relays, ", "))
@@ -123,7 +137,7 @@ func (b *nostrBot) run(ctx context.Context) {
 	for _, r := range b.relays {
 		wg.Go(func() { b.listen(ctx, r) })
 	}
-	wg.Go(func() { every(ctx, 10*time.Second, func() { b.sendAnswers(ctx, time.Now()) }) })
+	wg.Go(func() { every(ctx, 10*time.Second, func() { b.sendDue(ctx, time.Now()) }) })
 	wg.Go(func() {
 		// Leave time to connect before the first count.
 		if !sleep(ctx, time.Minute) {
@@ -277,6 +291,16 @@ func (b *nostrBot) store(wrap nostr.Event, now time.Time) error {
 		b.ignored.Add(1)
 		return nil
 	}
+	if b.hasOwner() && rumor.PubKey == b.owner {
+		// An app may wrap the same message once for each relay.
+		if b.seen.has(rumor.ID) {
+			return nil
+		}
+		if err := b.ownerSays(rumor, now); err != nil {
+			return err
+		}
+		return b.seen.add(rumor.ID, now)
+	}
 	m := Message{
 		ID:         dmID(rumor.ID),
 		Kind:       "dm",
@@ -327,15 +351,32 @@ func (b *nostrBot) allow(from nostr.PubKey, now time.Time) bool {
 	return true
 }
 
-// Delivery is the state of an answer that goes out over Nostr. It has a file
-// of its own, so that saving it cannot undo a "clanker reply" made meanwhile.
+// Delivery is the state of something that goes out over Nostr. It has a file of
+// its own, so that saving it cannot undo a "clanker reply" made meanwhile.
 type Delivery struct {
-	Answer   string    `json:"answer"` // hash of the answer this is about
-	Status   string    `json:"status"` // sent, waiting or failed
+	Answer   string    `json:"answer,omitempty"`    // hash of the answer this is about
+	EventIDs []string  `json:"event_ids,omitempty"` // of a forwarded message
+	Status   string    `json:"status"`              // sent, waiting or failed
 	Error    string    `json:"error,omitempty"`
 	Tries    int       `json:"tries"`
 	FirstTry time.Time `json:"first_try"`
 	NextTry  time.Time `json:"next_try,omitzero"`
+}
+
+func (d *Delivery) due(now time.Time) bool { return d.Status == "waiting" && !now.Before(d.NextTry) }
+
+// tried records the result of an attempt and sets the time of the next one.
+func (d *Delivery) tried(err error, now time.Time) {
+	d.Tries++
+	d.Status, d.Error, d.NextTry = "sent", "", time.Time{}
+	if err == nil {
+		return
+	}
+	d.Status, d.Error = "waiting", err.Error()
+	d.NextTry = now.UTC().Add(min(30*time.Second<<min(d.Tries, 10), time.Hour))
+	if d.NextTry.Sub(d.FirstTry) > retryFor {
+		d.Status, d.NextTry = "failed", time.Time{}
+	}
 }
 
 func answerHash(a Answer) string {
@@ -345,7 +386,7 @@ func answerHash(a Answer) string {
 
 // deliveryStatus describes what happened to the answer to m.
 func (b *Inbox) deliveryStatus(m Message) string {
-	d, err := b.store.delivery(m.ID)
+	d, err := b.store.delivery(m.ID, answerFile)
 	switch {
 	case err != nil:
 		return "unknown: " + err.Error()
@@ -357,53 +398,68 @@ func (b *Inbox) deliveryStatus(m Message) string {
 	return d.Status
 }
 
-// sendAnswers sends every answer that is due.
-func (b *nostrBot) sendAnswers(ctx context.Context, now time.Time) {
+// sendDue sends every answer, forward and notice that is due.
+func (b *nostrBot) sendDue(ctx context.Context, now time.Time) {
 	msgs, err := b.inbox.all()
 	if err != nil {
 		log.Printf("nostr: %v", err)
 		return
 	}
 	for _, m := range msgs {
-		if m.Nostr == nil || m.Answer == nil {
-			continue
-		}
-		d, err := b.inbox.store.delivery(m.ID)
-		if err != nil {
-			log.Printf("nostr: %v", err)
-			continue
-		}
-		if hash := answerHash(*m.Answer); d.Answer != hash {
-			d = Delivery{Answer: hash, Status: "waiting", FirstTry: now.UTC()}
-		}
-		if d.Status != "waiting" || now.Before(d.NextTry) {
-			continue
-		}
-		d.Tries++
-		d.Error, d.NextTry = "", time.Time{}
-		if err := b.sendAnswer(ctx, m); err != nil {
-			d.Error = err.Error()
-			d.NextTry = now.UTC().Add(min(30*time.Second<<min(d.Tries, 10), time.Hour))
-			if d.NextTry.Sub(d.FirstTry) > answerRetryFor {
-				d.Status, d.NextTry = "failed", time.Time{}
+		if m.Nostr != nil && m.Answer != nil {
+			if err := b.sendAnswer(ctx, m, now); err != nil {
+				log.Printf("nostr: %v", err)
 			}
-		} else {
-			d.Status = "sent"
 		}
-		log.Printf("nostr: answer to %s: %s %q", m.ID, d.Status, d.Error)
-		if err := b.inbox.store.putDelivery(m.ID, d); err != nil {
-			log.Printf("nostr: %v", err)
+		if b.hasOwner() {
+			if err := b.forward(ctx, m, now); err != nil {
+				log.Printf("nostr: %v", err)
+			}
 		}
+	}
+	if b.hasOwner() {
+		b.sendNotices(ctx)
 	}
 }
 
-// sendAnswer succeeds if at least one of the sender's relays takes the answer.
-func (b *nostrBot) sendAnswer(ctx context.Context, m Message) error {
-	wrap, err := wrapAnswer(b.sk, m)
+// sendAnswer sends the answer to m, unless that was done before.
+func (b *nostrBot) sendAnswer(ctx context.Context, m Message, now time.Time) error {
+	d, err := b.inbox.store.delivery(m.ID, answerFile)
 	if err != nil {
 		return err
 	}
-	relays, err := b.dmRelays(ctx, m.Nostr.PubKey)
+	if hash := answerHash(*m.Answer); d.Answer != hash {
+		d = Delivery{Answer: hash, Status: "waiting", FirstTry: now.UTC()}
+	}
+	if !d.due(now) {
+		return nil
+	}
+	to, err := nostr.PubKeyFromHex(m.Nostr.PubKey)
+	if err == nil {
+		var wrap nostr.Event
+		_, wrap, err = wrapDM(b.sk, to, m.Answer.Text, m.Answer.AnsweredAt, nostr.Tags{{"e", m.Nostr.EventID}})
+		if err == nil {
+			err = b.deliver(ctx, to.Hex(), wrap)
+		}
+	}
+	d.tried(err, now)
+	log.Printf("nostr: answer to %s: %s %q", m.ID, d.Status, d.Error)
+	if b.hasOwner() {
+		switch code := messageCode(m.ID); {
+		case d.Status == "failed":
+			b.tell(now, "%s: your answer was not delivered: %s", code, d.Error)
+		case d.Status == "waiting" && d.Tries == 1:
+			b.tell(now, "%s: your answer is not delivered yet, and I will keep trying for a day: %s", code, d.Error)
+		case d.Status == "sent" && d.Tries > 1:
+			b.tell(now, "%s: your answer is delivered now.", code)
+		}
+	}
+	return b.inbox.store.putDelivery(m.ID, answerFile, d)
+}
+
+// deliver succeeds if at least one of the relays of pubkey takes the event.
+func (b *nostrBot) deliver(ctx context.Context, pubkey string, wrap nostr.Event) error {
+	relays, err := b.dmRelays(ctx, pubkey)
 	if err != nil {
 		return err
 	}
@@ -457,9 +513,9 @@ func (b *nostrBot) dmRelays(ctx context.Context, pubkey string) ([]string, error
 	list := slices.MaxFunc(found, func(x, y nostr.Event) int { return cmp.Compare(x.CreatedAt, y.CreatedAt) })
 	if list.CreatedAt == 0 {
 		if !slices.Contains(errs, nil) {
-			return nil, errors.New("could not look up the sender's relays")
+			return nil, errors.New("could not look up the relays for this account")
 		}
-		return nil, errors.New("the sender has not published a relay list for direct messages")
+		return nil, errors.New("no relay list for direct messages is published for this account")
 	}
 	var relays []string
 	for _, tag := range list.Tags {
@@ -468,7 +524,7 @@ func (b *nostrBot) dmRelays(ctx context.Context, pubkey string) ([]string, error
 		}
 	}
 	if len(relays) == 0 {
-		return nil, errors.New("the sender's relay list has no usable relay")
+		return nil, errors.New("the relay list of this account has no usable relay")
 	}
 	return relays[:min(maxDMRelays, len(relays))], nil
 }

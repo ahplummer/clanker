@@ -123,6 +123,24 @@ func (b *Inbox) reply(id, text string) error {
 	return b.store.setAnswer(id, Answer{Text: text, AnsweredAt: time.Now().UTC().Truncate(time.Second)})
 }
 
+// answerAt saves an answer that the owner wrote at the given time. Answers can
+// arrive late and in any order, so one that is not newer than the present
+// answer is not used. It returns the message as it was before.
+func (b *Inbox) answerAt(id, text string, at time.Time) (before Message, saved bool, err error) {
+	before, err = b.get(id)
+	if err != nil {
+		return before, false, err
+	}
+	at = at.UTC().Truncate(time.Second)
+	if now := time.Now().UTC().Truncate(time.Second); at.After(now) {
+		at = now // the clock of the other side is ahead
+	}
+	if before.Answer != nil && !at.After(before.Answer.AnsweredAt) {
+		return before, false, nil
+	}
+	return before, true, b.store.setAnswer(id, Answer{Text: text, AnsweredAt: at})
+}
+
 func oldestFirst(msgs []Message, err error) ([]Message, error) {
 	slices.SortStableFunc(msgs, func(x, y Message) int { return x.ReceivedAt.Compare(y.ReceivedAt) })
 	return msgs, err

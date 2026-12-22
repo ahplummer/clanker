@@ -46,13 +46,17 @@ func writeFile(path string, data []byte) error {
 	return os.Rename(tmp, path)
 }
 
-func (s *fileStore) deliveryPath(id string) string { return filepath.Join(s.dir, id+".sent") }
+// Endings of the files that hold a Delivery.
+const (
+	answerFile  = ".sent" // the answer, to the sender
+	forwardFile = ".fwd"  // the message, to the owner
+)
 
-// delivery returns the state of the answer to a message from Nostr. It is
-// empty if nothing was tried yet.
-func (s *fileStore) delivery(id string) (Delivery, error) {
+// delivery returns the state of something that goes out over Nostr. It is empty
+// if nothing was tried yet.
+func (s *fileStore) delivery(id, ending string) (Delivery, error) {
 	var d Delivery
-	data, err := os.ReadFile(s.deliveryPath(id))
+	data, err := os.ReadFile(filepath.Join(s.dir, id+ending))
 	if errors.Is(err, fs.ErrNotExist) {
 		return d, nil
 	}
@@ -62,12 +66,12 @@ func (s *fileStore) delivery(id string) (Delivery, error) {
 	return d, json.Unmarshal(data, &d)
 }
 
-func (s *fileStore) putDelivery(id string, d Delivery) error {
+func (s *fileStore) putDelivery(id, ending string, d Delivery) error {
 	data, err := json.MarshalIndent(d, "", "  ")
 	if err != nil {
 		return err
 	}
-	return writeFile(s.deliveryPath(id), data)
+	return writeFile(filepath.Join(s.dir, id+ending), data)
 }
 
 func (s *fileStore) get(id string) (Message, error) {

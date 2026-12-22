@@ -4,6 +4,7 @@ package main
 
 import (
 	"cmp"
+	"context"
 	"errors"
 	"fmt"
 	"log"
@@ -137,6 +138,8 @@ func serve() error {
 	if alerts != nil && inbox != nil {
 		inbox.onMessage = alerts.alert
 		log.Print("telegram alerts are on")
+		// Telegram allows one reader per bot, so "clanker nostr" does not do this.
+		go alerts.takeReplies(context.Background(), inbox)
 	}
 	handler, err := newHandler(baseURL, signer, inbox)
 	if err != nil {

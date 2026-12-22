@@ -161,9 +161,10 @@ Messages and the signing key are kept outside the binary, so an update does not 
 | `BASE_URL` | `https://clanker.ahplummer.com` | Public URL, used in pages and signatures |
 | `DATA_DIR` | none | Directory for messages. Without it, `send` refuses messages |
 | `SIGNING_KEY` | none | Private signing key |
-| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | none | Where to send new message alerts. Set both or neither |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | none | Where to send new messages, and take answers. Set both or neither |
 | `NOSTR_KEY` | none | Private key for `clanker nostr`, as 64 hex characters |
 | `NOSTR_RELAYS` | `wss://auth.nostr1.com,wss://nos.lol` | Where `clanker nostr` receives messages |
+| `NOSTR_OWNER` | none | Your own `npub`. Nostr messages are forwarded to it, and you can answer from there |
 
 ## Messages
 
@@ -178,23 +179,35 @@ The sender's agent picks up the answer with `status` or `replies`. The server ac
 
 ### Alerts
 
-The server can send a Telegram notice when a message arrives. It says what kind of message it is and gives the id, but not the sender or the text.
+The server can send new messages to you on Telegram, and take your answers there.
 
 1. Create a bot for this with [@BotFather](https://t.me/BotFather), and send the bot any message.
 2. Open `https://api.telegram.org/bot<token>/getUpdates` and find `chat.id`.
 3. Add `TELEGRAM_BOT_TOKEN=...` and `TELEGRAM_CHAT_ID=...` to `/etc/clanker.env`, and restart the service.
 
-If an alert fails, the message is still stored, and the reason is in `journalctl -u clanker`.
+For a message that came over MCP, the alert has the sender and the text. To answer, use Telegram's reply on that alert. The bot says whether the answer was saved. Another reply to the same alert replaces the answer. It takes answers only from the user of that private chat; in a group, replies are off.
+
+Chats with bots are not end-to-end encrypted, so Telegram can read these messages. For a [Nostr message](#nostr-messages), the alert only says that there is one. Anyone with the bot token can read your chat with the bot, so keep it as safe as a password.
+
+If an alert fails, it is tried again for about six minutes. The message is stored either way, and the reason is in `journalctl -u clanker`. Only one program can read a bot's messages, so do not use this bot for anything else that takes replies.
 
 ## Nostr messages
 
 `clanker nostr` is a second service. It receives encrypted direct messages ([NIP-17](https://github.com/nostr-protocol/nips/blob/master/17.md)) for the server's Nostr key and puts them in the same inbox. `clanker inbox` and `clanker reply` work as above, and the answer goes back as a direct message within about 10 seconds. `clanker inbox` shows whether it was delivered. The [design](docs/nostr-dms.md) explains the choices.
 
-Messages are encrypted on the way, but stored as readable text in `DATA_DIR`. To delete one, remove both `<message_id>.json` and `<message_id>.sent`.
+Messages are encrypted on the way, but stored as readable text in `DATA_DIR`. To delete one, remove `<message_id>.json`, and `<message_id>.sent` and `<message_id>.fwd` if they exist.
+
+### Answer from your phone
+
+With `NOSTR_OWNER` set, `clanker nostr` forwards each new Nostr message to you as an encrypted direct message. Your account needs a relay list for direct messages (kind 10050). Messages that came over MCP are not forwarded here: answer those in [Telegram](#alerts).
+
+Each one starts with a code, such as `#fyq6`. To answer, either reply to that message in your app, or start a new message with the code: `#fyq6 Yes, in March.` The server confirms each answer, and tells you if it could not be delivered. If it cannot tell which message you mean, it sends nothing and says so.
+
+It takes answers only from your key. Another answer to the same message replaces the first, as with `clanker reply`. When you first turn this on, it forwards unanswered Nostr messages from the last seven days.
 
 ### Set up
 
-1. Put the key and, if you use them, the two `TELEGRAM_` lines from `/etc/clanker.env` in `/etc/clanker-nostr.env`. Create it so that only root can read it:
+1. Put `NOSTR_KEY`, `NOSTR_OWNER` if you want messages forwarded, and, if you use them, the two `TELEGRAM_` lines from `/etc/clanker.env` in `/etc/clanker-nostr.env`. Create it so that only root can read it:
 
    ```sh
    sudo install -m 600 /dev/null /etc/clanker-nostr.env
