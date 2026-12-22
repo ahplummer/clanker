@@ -102,7 +102,7 @@ This fires when clanker, the pull or Influx has stopped. It cannot fire if the m
    ```
 
 3. Fire when the last value is above `7800` seconds (130 minutes).
-4. Evaluate every 5 minutes, with a pending period of 5 minutes.
+4. Create a folder and an evaluation group for the rule, both named `clanker`. Grafana needs them to save it. Evaluate the group every 5 minutes, with a pending period of 5 minutes.
 5. Set the state for both no data and errors to Alerting, and choose the Telegram contact point.
 
 ## Problems
